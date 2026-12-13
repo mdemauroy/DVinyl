@@ -62,3 +62,25 @@ test('the ratings of a copy, as stored or as posted, are part of what makes it a
   assert.doesNotMatch(seen[1]!, /box=/);
   assert.match(seen[1]!, /condition/);
 });
+
+test('a game is drawn as a cartridge or a disc, from the console it is on', async () => {
+  const { gameMediaOf } = await import('../plugins/games/condition');
+  for (const p of ['Sega Mega Drive/Genesis', 'Super Nintendo Entertainment System', 'Nintendo 64', 'Game Boy Advance',
+    'Nintendo Switch', 'Nintendo DS', 'Atari 2600', 'Neo Geo AES', 'PC Engine', 'Sega Master System', 'NES'])
+    assert.equal(gameMediaOf(p), 'cart', p);
+  for (const p of ['PlayStation 2', 'Sega Saturn', 'Dreamcast', 'Neo Geo CD', 'PC Engine CD', 'Sega CD', 'Xbox 360', 'GameCube', '', undefined])
+    assert.equal(gameMediaOf(p), 'disc', String(p));
+});
+
+test('the icon of the game element follows the console, the others keep their own', async () => {
+  const icons = conditionIcons({ item_kind: 'game', platform: 'Nintendo 64', condition: 'game=4,box=1' });
+  assert.deepEqual(icons.map(i => i.sprite), ['game_cart', 'box']);
+  assert.equal(conditionIcons({ platform: 'PlayStation', condition: 'game=4' })[0]!.sprite, 'game_disc');
+});
+
+test('the form follows the console with the same rule as the server', async () => {
+  const fs = await import('node:fs');
+  const { CARTRIDGE_PLATFORMS } = await import('../plugins/games/condition');
+  const partial = fs.readFileSync(require('node:path').join(__dirname, '../plugins/games/partials/condition-field.ejs'), 'utf8');
+  assert.ok(partial.includes(CARTRIDGE_PLATFORMS.source), 'condition-field.ejs must carry CARTRIDGE_PLATFORMS as is');
+});

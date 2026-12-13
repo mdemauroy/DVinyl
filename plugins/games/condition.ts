@@ -25,6 +25,19 @@ export interface ConditionIcon {
   key: string;
   value: number;
   tone: ConditionTone;
+  /** The pixel icon to draw (condition-sprite.ejs): the game is a cartridge or a disc. */
+  sprite: string;
+}
+
+/**
+ * Consoles whose games come on a cartridge (or a card); every other one is taken for a
+ * disc. Their CD add-ons and CD models are discs. The star form carries this same pattern
+ * to follow the platform as it is typed, which a test keeps in step.
+ */
+export const CARTRIDGE_PLATFORMS = /\b(nes|famicom|snes|super nintendo|nintendo entertainment|nintendo 64|n64|game ?boy|gba|ds|3ds|switch|virtual boy|mega ?drive|genesis|master system|game gear|sg-1000|32x|atari|lynx|jaguar|coleco|intellivision|vectrex|odyssey|neo ?geo(?! ?cd)|pc ?engine(?! ?cd)|turbografx(?!-? ?cd)|wonderswan|pok[eé]mon mini|pico)\b/i;
+
+export function gameMediaOf(platform: unknown): 'cart' | 'disc' {
+  return CARTRIDGE_PLATFORMS.test(String(platform ?? '')) ? 'cart' : 'disc';
 }
 
 /** An item without a kind is a game, as everywhere else in the plugin. */
@@ -85,5 +98,10 @@ export function conditionIcons(item: any): ConditionIcon[] {
   const ratings = parseCondition(item?.condition);
   return elementsOf(item?.item_kind)
     .filter(key => ratings[key] !== undefined)
-    .map(key => ({ key, value: ratings[key]!, tone: toneOf(ratings[key]!) }));
+    .map(key => ({
+      key,
+      value: ratings[key]!,
+      tone: toneOf(ratings[key]!),
+      sprite: key === 'game' ? `game_${gameMediaOf(item?.platform)}` : key
+    }));
 }

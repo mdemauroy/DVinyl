@@ -2860,7 +2860,7 @@
   },
   "game_condition": {
     "title": "État de l'exemplaire",
-    "hint": "Touchez les étoiles pour noter chaque élément, « Absent » s'il manque. Touchez à nouveau l'étoile choisie pour effacer la note.",
+    "hint": "Remplissez la barre de vie de chaque élément (5 = parfait état), « Absent » s'il manque. Touchez à nouveau la dernière case remplie pour effacer la note.",
     "absent": "Absent",
     "unrated": "Non noté",
     "game": "Jeu",

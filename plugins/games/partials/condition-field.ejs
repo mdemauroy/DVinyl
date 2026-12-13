@@ -1,8 +1,10 @@
 <%#
-  The state of each element of the copy, rated with stars (see condition.ts). One row per
-  element, only those of the kind picked in the form shown, following it as it changes.
-  Tapping a star rates, tapping the same star again clears; "Missing" marks an element the
-  copy does not have. Posted as `condition_json`, cleaned to the kind's elements on save.
+  The state of each element of the copy, rated on a hit-point bar (see condition.ts). One
+  row per element, only those of the kind picked in the form shown, following it as it
+  changes. Tapping a segment fills the bar up to it, tapping the last filled one again
+  empties it (not rated); "Missing" marks an element the copy does not have. The game's
+  icon is a cartridge or a disc, following the platform as it is typed. Posted as
+  `condition_json`, cleaned to the kind's elements on save.
 %>
 <%
     const kindsOf = {
@@ -11,36 +13,47 @@
         state: ['accessory'],
         packaging: ['game', 'console', 'accessory']
     };
-    const iconOf = { game: 'fa-compact-disc', box: 'fa-box', manual: 'fa-book', packaging: 'fa-box-archive',
-        console: 'fa-hard-drive', cables: 'fa-plug', controllers: 'fa-gamepad', accessories: 'fa-puzzle-piece', state: 'fa-star-half-stroke' };
     const stored = {};
     String(item.condition || '').split(',').forEach(pair => {
         const [key, raw] = pair.split('=');
         const n = Number(raw);
         if (key && kindsOf[key] && Number.isInteger(n) && n >= 0 && n <= 5) stored[key] = n;
     });
+    // Same pattern as CARTRIDGE_PLATFORMS in condition.ts (a test keeps them equal).
+    const cartridge = /\b(nes|famicom|snes|super nintendo|nintendo entertainment|nintendo 64|n64|game ?boy|gba|ds|3ds|switch|virtual boy|mega ?drive|genesis|master system|game gear|sg-1000|32x|atari|lynx|jaguar|coleco|intellivision|vectrex|odyssey|neo ?geo(?! ?cd)|pc ?engine(?! ?cd)|turbografx(?!-? ?cd)|wonderswan|pok[eé]mon mini|pico)\b/i;
+    const isCart = cartridge.test(String(item.platform || ''));
 %>
-<div class="mt-6" data-condition-field>
+<div class="mt-6" data-condition-field data-cartridge="<%= cartridge.source %>">
     <label class="block mb-1 text-sm font-bold uppercase tracking-widest opacity-60"><%= t('game_condition.title') %></label>
     <p class="text-xs opacity-50 mb-3"><%= t('game_condition.hint') %></p>
     <input type="hidden" name="condition_json" value="<%= JSON.stringify(stored) %>">
     <div class="space-y-1">
         <% Object.keys(kindsOf).forEach(key => { %>
-            <div class="flex items-center gap-2 py-1" data-condition-row="<%= key %>" data-kinds="<%= kindsOf[key].join(' ') %>">
-                <i class="fa-solid <%= iconOf[key] %> w-5 text-center opacity-60"></i>
-                <span class="flex-1 min-w-0 text-sm font-bold truncate"><%= t('game_condition.' + key) %></span>
-                <div class="flex items-center" role="group" aria-label="<%= t('game_condition.' + key) %>">
-                    <% for (let n = 1; n <= 5; n++) { %>
-                        <button type="button" data-star="<%= n %>" aria-label="<%= n %>/5"
-                            class="w-8 h-8 md:w-7 md:h-7 flex items-center justify-center text-lg md:text-base transition-transform active:scale-90">
-                            <i class="fa-star"></i>
-                        </button>
-                    <% } %>
+            <%# On a phone the bar goes under its label, as wide as the row, easier to tap. %>
+            <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 py-1.5" data-condition-row="<%= key %>" data-kinds="<%= kindsOf[key].join(' ') %>">
+                <div class="flex items-center gap-2 flex-1 min-w-0">
+                    <span class="w-7 flex justify-center">
+                        <% if (key === 'game') { %>
+                            <span data-media="cart" class="<%= isCart ? '' : 'hidden' %>"><%- include('condition-sprite', { sprite: 'game_cart', px: 2 }) %></span>
+                            <span data-media="disc" class="<%= isCart ? 'hidden' : '' %>"><%- include('condition-sprite', { sprite: 'game_disc', px: 2 }) %></span>
+                        <% } else { %>
+                            <%- include('condition-sprite', { sprite: key, px: 2 }) %>
+                        <% } %>
+                    </span>
+                    <span class="flex-1 min-w-0 text-sm font-bold truncate"><%= t('game_condition.' + key) %></span>
                 </div>
-                <button type="button" data-absent
-                    class="ml-1 px-2 py-1 rounded-lg text-[11px] font-bold border border-black/10 dark:border-white/15 transition-colors">
-                    <%= t('game_condition.absent') %>
-                </button>
+                <div class="flex items-center gap-2 pl-9 sm:pl-0">
+                    <div class="flex flex-1 sm:flex-none gap-[3px] p-[3px] bg-black border-2 border-zinc-300 dark:border-zinc-400 rounded-[3px]" role="group" aria-label="<%= t('game_condition.' + key) %>">
+                        <% for (let n = 1; n <= 5; n++) { %>
+                            <button type="button" data-segment="<%= n %>" aria-label="<%= n %>/5"
+                                class="flex-1 sm:flex-none h-6 sm:w-5 sm:h-4 bg-zinc-800 transition-colors"></button>
+                        <% } %>
+                    </div>
+                    <button type="button" data-absent
+                        class="px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-wide border border-black/15 dark:border-white/20 transition-colors">
+                        <%= t('game_condition.absent') %>
+                    </button>
+                </div>
             </div>
         <% }) %>
     </div>
@@ -50,14 +63,21 @@
         const box = document.currentScript.previousElementSibling;
         const form = box.closest('form');
         const output = box.querySelector('input[name="condition_json"]');
+        const cartridge = new RegExp(box.dataset.cartridge, 'i');
         let values = {};
         try { values = JSON.parse(output.value) || {}; } catch (e) { values = {}; }
-        const tones = ['', 'text-red-500', 'text-red-500', 'text-amber-500', 'text-emerald-500', 'text-emerald-500'];
+        const fill = ['', '#ef4444', '#ef4444', '#f59e0b', '#10b981', '#10b981'];
 
         function kind() {
             const picker = form && form.querySelector('[name="item_kind"]:checked, select[name="item_kind"], input[name="item_kind"]');
             const value = picker ? picker.value : '';
             return ['game', 'console', 'accessory'].includes(value) ? value : 'game';
+        }
+
+        function media() {
+            const platform = form && form.querySelector('[name="platform"]');
+            const cart = cartridge.test(platform ? platform.value : '');
+            box.querySelectorAll('[data-media]').forEach(icon => icon.classList.toggle('hidden', (icon.dataset.media === 'cart') !== cart));
         }
 
         function draw() {
@@ -67,10 +87,10 @@
                 row.classList.toggle('hidden', !row.dataset.kinds.split(' ').includes(current));
                 const value = values[key];
                 const absent = value === 0;
-                row.querySelectorAll('[data-star]').forEach(star => {
-                    const on = typeof value === 'number' && value > 0 && Number(star.dataset.star) <= value;
-                    star.firstElementChild.className = (on ? 'fa-solid ' + tones[value] : 'fa-regular opacity-30') + ' fa-star';
-                    star.setAttribute('aria-pressed', on && Number(star.dataset.star) === value ? 'true' : 'false');
+                row.querySelectorAll('[data-segment]').forEach(segment => {
+                    const on = typeof value === 'number' && value > 0 && Number(segment.dataset.segment) <= value;
+                    segment.style.background = on ? fill[value] : '';
+                    segment.setAttribute('aria-pressed', on && Number(segment.dataset.segment) === value ? 'true' : 'false');
                 });
                 const missing = row.querySelector('[data-absent]');
                 missing.classList.toggle('bg-gray-500', absent);
@@ -85,13 +105,17 @@
             const row = event.target.closest('[data-condition-row]');
             if (!row) return;
             const key = row.dataset.conditionRow;
-            const star = event.target.closest('[data-star]');
-            const chosen = star ? Number(star.dataset.star) : (event.target.closest('[data-absent]') ? 0 : null);
+            const segment = event.target.closest('[data-segment]');
+            const chosen = segment ? Number(segment.dataset.segment) : (event.target.closest('[data-absent]') ? 0 : null);
             if (chosen === null) return;
             if (values[key] === chosen) delete values[key]; else values[key] = chosen;
             draw();
         });
-        if (form) form.addEventListener('change', event => { if (event.target.name === 'item_kind') draw(); });
+        if (form) {
+            form.addEventListener('change', event => { if (event.target.name === 'item_kind') draw(); });
+            form.addEventListener('input', event => { if (event.target.name === 'platform') media(); });
+            form.addEventListener('change', event => { if (event.target.name === 'platform') media(); });
+        }
         draw();
     })();
 </script>

@@ -1,0 +1,39 @@
+<%#
+  One pixel icon of a copy's element (see condition.ts), drawn from a grid of letters, one
+  per pixel, '.' left empty. Params: sprite (game_disc, game_cart, box, manual, packaging,
+  console, cables, controllers, accessories, state), px (pixel size, 2 by default).
+%>
+<%
+    const palette = { k: '#111', w: '#f5f5f5', g: '#9ca3af', G: '#d1d5db', d: '#4b5563', D: '#2b2f36',
+        r: '#ef4444', y: '#fde047', Y: '#ca8a04', b: '#60a5fa', B: '#1d4ed8', c: '#22d3ee',
+        s: '#e5c49a', S: '#b08850', p: '#c084fc' };
+    const sprites = {
+        game_disc: ['....kkkk....', '..kkggggkk..', '.kggwwwwggk.', '.kgwwggwwgk.', 'kgwwgkkgwwgk', 'kgwgk..kgwgk',
+            'kgwgk..kgwgk', 'kgwwgkkgwwgk', '.kgwwggwwgk.', '.kggwwwwggk.', '..kkggggkk..', '....kkkk....'],
+        game_cart: ['.kkkkkkkkkk.', '.kddddddddk.', '.kdwwwwwwdk.', '.kdwbbbbwdk.', '.kdwbBBbwdk.', '.kdwwwwwwdk.',
+            '.kddddddddk.', '.kdgdgdgdgk.', '.kddddddddk.', '.kkdddddkkk.', '..kgkgkgk...', '..kkkkkkk...'],
+        box: ['kkkkkkkkkkkk', 'kDkbbbbbbbbk', 'kDkbccbbbbbk', 'kDkbccbbbbbk', 'kDkbbbbbbbbk', 'kDkbbBBBbbbk',
+            'kDkbBBBBBbbk', 'kDkbbbbbbbbk', 'kDkwwwwwwwwk', 'kDkbbbbbbbbk', 'kDkbbbbbbbbk', 'kkkkkkkkkkkk'],
+        manual: ['.kkkkkkkkkk.', '.kwwwwwwwwkk', '.kwkkkkkkwkk', '.kwwwwwwwwkk', '.kwkkkkkwwkk', '.kwwwwwwwwkk',
+            '.kwkkkkkkwkk', '.kwwwwwwwwkk', '.kwkkkwwwwkk', '.kwwwwwwwwkk', '.kkkkkkkkkkk', '..kkkkkkkkk.'],
+        packaging: ['............', '..kkkkkkkk..', '.kSsSsSsSsk.', 'kkkkkkkkkkkk', 'ksssssSssssk', 'ksssssSssssk',
+            'ksskkssSsssk', 'ksskkssSsssk', 'ksssssSssssk', 'ksssssSssssk', 'kkkkkkkkkkkk', '............'],
+        console: ['................', '...kkkkkkkkkk...', '..kDDkkkkkkDDk..', '.kDDkkkddkkkDDk.', 'kDDkkrrrrrrkkDDk',
+            'kDkkrkkkkkkrkkDk', 'kDkkrkddddkrkkDk', 'kDkkrkkkkkkrkkDk', 'kDDkkrrrrrrkkDDk', 'kDDDkkkkkkkkDDDk',
+            'kDdDDDDDDDDDDggk', 'kkkkkkkkkkkkkkkk'],
+        cables: ['....kk......', '...kyyk.....', '...kyyk.....', '..kkkkkk....', '..kddddk....', '..kddddk....',
+            '...kddk.....', '....kk......', '....kk...kk.', '....kkkkkkk.', '.........kk.', '.........kk.'],
+        controllers: ['............', '..kkkkkkkk..', '.kddddddddk.', 'kddkddddrddk', 'kdkkkddrdrdk', 'kddkdddbdddk',
+            'kddddddddddk', 'kdddkkkkdddk', 'kddk....kddk', '.kk......kk.', '............', '............'],
+        accessories: ['....kkkk....', '...kppppk...', '...kppppk...', '.kkkppppkkk.', 'kppppppppppk', 'kppppppppppk',
+            '.kkkppppkkk.', '...kppppk...', '..kppppppk..', '..kppppppk..', '...kkkkkk...', '............']
+    };
+    sprites.state = sprites.accessories;
+    const rows = sprites[locals.sprite] || sprites.accessories;
+    const size = Number(locals.px) || 2;
+    const width = Math.max(...rows.map(r => r.length));
+    let pixels = '';
+    rows.forEach((line, y) => [...line].forEach((ch, x) => {
+        if (palette[ch]) pixels += `<rect x="${x}" y="${y}" width="1" height="1" fill="${palette[ch]}"/>`;
+    }));
+%><svg class="flex-shrink-0" width="<%= width * size %>" height="<%= rows.length * size %>" viewBox="0 0 <%= width %> <%= rows.length %>" shape-rendering="crispEdges" aria-hidden="true"><%- pixels %></svg>
