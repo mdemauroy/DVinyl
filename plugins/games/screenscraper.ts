@@ -3,7 +3,7 @@ import path from 'path';
 import { SearchProvider, SearchOptions, SearchResult, ConfirmData } from '../../core/types';
 import { BASE_URL } from '../../config/constants';
 import { decodeHtmlEntities } from '../../core/helpers';
-import { isJpegBuffer, storeItemImage, MAX_ITEM_IMAGE_UPLOAD_BYTES } from '../../core/itemImageStorage';
+import { imageExtensionOf, isJpegBuffer, storeItemImage, MAX_ITEM_IMAGE_UPLOAD_BYTES } from '../../core/itemImageStorage';
 
 // Read from package.json so ScreenScraper can tell one release from the next, which is
 // what it blacklists a misbehaving scraper by.
@@ -255,18 +255,21 @@ export async function fetchScreenScraperSystemMedia(
   media: string,
   maxWidth: number
 ): Promise<{ buffer: Buffer; contentType: string } | null> {
-  return fetchMedia('mediaSysteme.php', { systemeid: systemId, media }, maxWidth);
+  // A system's pictures are PNG at the source, and asking mediaSysteme.php for a JPEG of
+  // one answers with the PHP warning of its failed conversion.
+  return fetchMedia('mediaSysteme.php', { systemeid: systemId, media }, maxWidth, 'png');
 }
 
 async function fetchMedia(
   endpoint: string,
   params: Record<string, string>,
-  maxWidth: number
+  maxWidth: number,
+  outputFormat: 'jpg' | 'png' = 'jpg'
 ): Promise<{ buffer: Buffer; contentType: string } | null> {
   const response = await call(endpoint, {
     ...params,
     maxwidth: String(maxWidth),
-    outputformat: 'jpg'
+    outputformat: outputFormat
   }, MEDIA_TIMEOUT_MS);
   if (response.status === 404) return null;
   if (!response.ok) throw statusError(response.status);
@@ -282,6 +285,8 @@ async function fetchMedia(
 
   const buffer = Buffer.from(await response.arrayBuffer());
   if (buffer.length === 0 || buffer.length > MAX_ITEM_IMAGE_UPLOAD_BYTES) return null;
+  // The header is not to be trusted: a server-side error comes back labelled as an image.
+  if (!imageExtensionOf(buffer)) return null;
   return { buffer, contentType };
 }
 

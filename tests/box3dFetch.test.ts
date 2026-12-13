@@ -71,6 +71,16 @@ test('a print that folds is stored with its geometry, in the reader\'s region', 
   assert.equal(stored.length, 1);
 });
 
+test('a region listed but without its picture gives way to the next one', async () => {
+  const { client, asked } = fakeClient({ medias: [...every('box-texture'), ...every('box-2D'), ...every('box-2D-side'), { type: 'box-texture', region: 'fr' }] });
+  const media = client.media;
+  client.media = async (s, g, name, w) => (name.endsWith('(fr)') ? (asked.push(name), null) : media(s, g, name, w));
+  const result = await fetchBox3d(SOR, 'fr', client);
+  assert.equal(result.box3d_source, 'texture');
+  assert.equal(result.box3d_region, 'eu');
+  assert.deepEqual(asked.slice(0, 2), ['box-texture(fr)', 'box-texture(eu)']);
+});
+
 test('english readers get the american print', async () => {
   const { client, asked } = fakeClient({ medias: [...every('box-texture'), ...every('box-2D'), ...every('box-2D-side')] });
   assert.equal((await fetchBox3d(SOR, 'en', client)).box3d_region, 'us');
@@ -277,4 +287,25 @@ test('the 3D box routes are for editors only', () => {
   const routes = (gamesPlugin.apiRoutes || []).filter(r => r.path.startsWith('/api/games/box3d/'));
   assert.equal(routes.length, 2);
   assert.ok(routes.every(r => r.requireEditor === true));
+});
+
+test('an error page sent as a picture is no picture', async () => {
+  const { fetchScreenScraperSystemMedia } = await import('../plugins/games/screenscraper');
+  const saved = { fetch: globalThis.fetch, id: process.env.SCREENSCRAPER_DEV_ID, pw: process.env.SCREENSCRAPER_DEV_PASSWORD };
+  process.env.SCREENSCRAPER_DEV_ID = 'dev';
+  process.env.SCREENSCRAPER_DEV_PASSWORD = 'pw';
+  const asked: string[] = [];
+  globalThis.fetch = (async (url: string) => {
+    asked.push(String(url));
+    return new Response('<br />\n<b>Warning</b>: imagecreatefromjpeg()', { status: 200, headers: { 'content-type': 'image/png' } });
+  }) as any;
+  try {
+    assert.equal(await fetchScreenScraperSystemMedia('1', 'BoitierConsole3D(fr)', 600), null);
+    // A system's pictures are PNG at the source; asking for JPEG is what breaks them.
+    assert.match(asked[0]!, /outputformat=png/);
+  } finally {
+    globalThis.fetch = saved.fetch;
+    if (saved.id === undefined) delete process.env.SCREENSCRAPER_DEV_ID; else process.env.SCREENSCRAPER_DEV_ID = saved.id;
+    if (saved.pw === undefined) delete process.env.SCREENSCRAPER_DEV_PASSWORD; else process.env.SCREENSCRAPER_DEV_PASSWORD = saved.pw;
+  }
 });

@@ -56,13 +56,34 @@ function fields(source: string, parts: { texture?: string; geometry?: string; re
   };
 }
 
-/** The game's media of one type in the first region of the reader's order, as `type(region)`. */
-function mediaIn(medias: any[], type: string, regions: string[], prefer?: string): { name: string; region: string } | null {
+/**
+ * The game's media of one type, as `type(region)`, best first: the preferred region, then
+ * the reader's order, then whatever else there is. ScreenScraper lists regions it has no
+ * picture for, so the caller tries them in turn.
+ */
+function mediaChoices(medias: any[], type: string, regions: string[], prefer?: string): { name: string; region: string }[] {
   const ofType = medias.filter(m => m && m.type === type);
-  if (ofType.length === 0) return null;
-  const order = prefer ? [prefer, ...regions] : regions;
-  const media = order.map(r => ofType.find(m => m.region === r)).find(Boolean) || ofType[0];
-  return { name: media.region ? `${media.type}(${media.region})` : media.type, region: media.region || '' };
+  const order = [...(prefer ? [prefer] : []), ...regions];
+  const rank = (m: any) => {
+    const at = order.indexOf(m.region);
+    return at < 0 ? order.length : at;
+  };
+  const seen = new Set<string>();
+  return [...ofType].sort((a, b) => rank(a) - rank(b))
+    .map(m => ({ name: m.region ? `${m.type}(${m.region})` : m.type, region: m.region || '' }))
+    .filter(c => !seen.has(c.name) && seen.add(c.name));
+}
+
+/** The first of the choices ScreenScraper really has a picture for. */
+async function firstImage(
+  choices: { name: string; region: string }[],
+  fetch: (name: string) => Promise<Image>
+): Promise<{ image: NonNullable<Image>; region: string } | null> {
+  for (const choice of choices) {
+    const image = await fetch(choice.name);
+    if (image) return { image, region: choice.region };
+  }
+  return null;
 }
 
 /** The 3D box of a game already identified on ScreenScraper. */
@@ -78,30 +99,25 @@ export async function fetchBox3dFor(
   if (!game || !/^\d+$/.test(systemId)) return fields('generated');
   const regions = regionPriorities(language);
   const gameId = String(ssGameId);
+  const get = (maxWidth: number) => (name: string) => client.media(systemId, gameId, name, maxWidth);
 
-  const texture = mediaIn(medias, 'box-texture', regions);
-  if (texture) {
-    const front = mediaIn(medias, 'box-2D', regions, texture.region);
-    const side = mediaIn(medias, 'box-2D-side', regions, texture.region);
-    const print = await client.media(systemId, gameId, texture.name, TEXTURE_MAX_WIDTH);
-    const frontImage = front && await client.media(systemId, gameId, front.name, MEASURE_MAX_WIDTH);
-    const sideImage = side && await client.media(systemId, gameId, side.name, MEASURE_MAX_WIDTH);
-    const sizes = [print, frontImage, sideImage].map(image => (image ? imageDimensions(image.buffer) : null));
+  const print = await firstImage(mediaChoices(medias, 'box-texture', regions), get(TEXTURE_MAX_WIDTH));
+  if (print) {
+    const front = await firstImage(mediaChoices(medias, 'box-2D', regions, print.region), get(MEASURE_MAX_WIDTH));
+    const side = await firstImage(mediaChoices(medias, 'box-2D-side', regions, print.region), get(MEASURE_MAX_WIDTH));
+    const sizes = [print, front, side].map(found => (found ? imageDimensions(found.image.buffer) : null));
     const geometry = sizes.every(Boolean) ? foldGeometry(sizes[0]!, sizes[1]!, sizes[2]!) : null;
-    if (print && geometry) {
-      const stored = await client.store(print.buffer);
-      return fields('texture', { texture: stored, geometry: formatGeometry(geometry), region: texture.region, ssId: ssGameId });
+    if (geometry) {
+      const stored = await client.store(print.image.buffer);
+      return fields('texture', { texture: stored, geometry: formatGeometry(geometry), region: print.region, ssId: ssGameId });
     }
   }
 
   // A print that does not fold, or none: the box ScreenScraper already drew, still.
-  const render = mediaIn(medias, 'box-3D', regions, texture?.region);
+  const render = await firstImage(mediaChoices(medias, 'box-3D', regions, print?.region), get(RENDER_MAX_WIDTH));
   if (render) {
-    const image = await client.media(systemId, gameId, render.name, RENDER_MAX_WIDTH);
-    if (image) {
-      const stored = await client.store(image.buffer);
-      return fields('render', { texture: stored, region: render.region, ssId: ssGameId });
-    }
+    const stored = await client.store(render.image.buffer);
+    return fields('render', { texture: stored, region: render.region, ssId: ssGameId });
   }
   return fields('generated', { ssId: ssGameId });
 }
@@ -113,10 +129,10 @@ async function fetchConsoleBox(item: any, language: string, client: Box3dClient)
   const boxes = system?.consoleBoxes || [];
   if (boxes.length === 0) return fields('generated');
   const regionOf = (name: string) => (name.match(/\(([a-z]+)\)$/) || [])[1] || '';
-  const name = regionPriorities(language).map(r => boxes.find(b => regionOf(b) === r)).find(Boolean) || boxes[0]!;
-  const image = await client.systemMedia(systemId, name, RENDER_MAX_WIDTH);
-  if (!image) return fields('generated');
-  return fields('render', { texture: await client.store(image.buffer), region: regionOf(name) });
+  const choices = mediaChoices(boxes.map(name => ({ type: 'BoitierConsole3D', region: regionOf(name) || undefined })), 'BoitierConsole3D', regionPriorities(language));
+  const found = await firstImage(choices, name => client.systemMedia(systemId, name, RENDER_MAX_WIDTH));
+  if (!found) return fields('generated');
+  return fields('render', { texture: await client.store(found.image.buffer), region: found.region });
 }
 
 /**
