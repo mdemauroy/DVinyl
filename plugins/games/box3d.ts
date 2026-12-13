@@ -93,6 +93,9 @@ export function imageDimensions(buffer: Buffer): Size | null {
   return null;
 }
 
+// How far apart two releases of the same title may be and still be the same game.
+const EXACT_YEAR_SLACK = 2;
+
 const NO_COVER = new Set(['', '/ressources/logo.png']);
 
 function usableCover(item: any): string {
@@ -121,7 +124,7 @@ export function box3dView(item: any, enabled: boolean): Box3dView {
 /**
  * The ScreenScraper game a title designates among its search results. The same title
  * exactly wins, the closest release year breaking a tie (the 1994 Sonic 3 over the 2024
- * promotional cartridge of the same name). Failing that, a longer title that starts with
+ * promotional cartridge of the same name), unless even the closest is years off. Failing that, a longer title that starts with
  * the one wanted, released within a year of it ("Streets of Rage (Bare Knuckle)").
  */
 export function pickMatch(
@@ -134,7 +137,13 @@ export function pickMatch(
   const distance = (r: { year?: number }) => (year && r.year ? Math.abs(r.year - year) : Number.MAX_SAFE_INTEGER);
 
   const exact = results.filter(r => buildSortTitle(r.title) === wanted);
-  if (exact.length) return [...exact].sort((a, b) => distance(a) - distance(b))[0]!.id;
+  if (exact.length) {
+    const closest = [...exact].sort((a, b) => distance(a) - distance(b))[0]!;
+    // Same name, another game: a remake, or a promotional cartridge decades later. Two
+    // years leave room for a release that reached Europe after the rest of the world.
+    const known = year && closest.year;
+    return !known || distance(closest) <= EXACT_YEAR_SLACK ? closest.id : null;
+  }
 
   if (!year) return null;
   const close = results.find(r => distance(r) <= 1 && buildSortTitle(r.title).startsWith(wanted));
