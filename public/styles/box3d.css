@@ -160,8 +160,7 @@
 
 .box3d-dim { opacity: 0.5; filter: grayscale(1); }
 
-/* On a computer the box covers the main image frame (z-index 5). The frame's own badge and
-   fullscreen button come after it and stay above it, so the lightbox is still one click
-   away when there is no gallery thumbnail to uncover the image with. */
-[data-cover-layer] ~ #imageBadge,
+/* On a computer the box covers the main image frame (z-index 5), badge included: it names
+   the image underneath. The frame's fullscreen button comes after it and stays above it,
+   so the lightbox is still one click away when no gallery thumbnail uncovers the image. */
 [data-cover-layer] ~ button { z-index: 6; }
