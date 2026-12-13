@@ -9,6 +9,7 @@ import { gamesImporters } from './importers';
 import { escapeRegExp, fetchJson } from '../../core/helpers';
 import { igdbRequest } from './igdbHelper';
 import { box3dView } from './box3d';
+import { box3dCandidatesRoute, box3dChooseRoute } from './box3dRoutes';
 import { db } from '../../core/db';
 import { and, ci, eq, idOf, missing, ne, or, textOrUnset, Filter } from '../../core/db/query';
 import { withRegion } from '../../core/metadataLanguage';
@@ -150,7 +151,10 @@ export const gamesPlugin: PluginDefinition = {
   // search form.
   apiRoutes: [
     { method: 'get', path: '/api/games/screenscraper/media', requireEditor: true, handler: screenScraperMediaRoute },
-    { method: 'get', path: '/api/games/screenscraper/systems', requireEditor: true, handler: screenScraperSystemsRoute }
+    { method: 'get', path: '/api/games/screenscraper/systems', requireEditor: true, handler: screenScraperSystemsRoute },
+    // "Choisir une autre jaquette" on a game's page (#272).
+    { method: 'get', path: '/api/games/box3d/:id/candidates', requireEditor: true, handler: box3dCandidatesRoute() },
+    { method: 'post', path: '/api/games/box3d/:id', requireEditor: true, handler: box3dChooseRoute() }
   ],
   // The system to search ScreenScraper in, which the form offers while it is the source
   // picked. IGDB ignores it.
@@ -199,7 +203,8 @@ export const gamesPlugin: PluginDefinition = {
   detailZones: [
     { id: 'badge', partial: 'game-status.ejs' },
     { id: 'sidebar', partial: 'status-blocks.ejs' },
-    { id: 'sidebar', partial: 'completion-times.ejs' }
+    { id: 'sidebar', partial: 'completion-times.ejs' },
+    { id: 'sidebar', partial: 'box3d-choose.ejs' }
   ],
 
   fastAddOptions: [

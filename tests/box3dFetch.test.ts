@@ -213,3 +213,68 @@ test('collections that turned the 3D boxes off are left out of the query', async
   assert.deepEqual(fetched, ['On']);
   assert.deepEqual(asked[0]!.exclude, ['c2']);
 });
+
+import { box3dChooseRoute, box3dCandidatesRoute, Box3dRouteDeps } from '../plugins/games/box3dRoutes';
+import gamesPlugin from '../plugins/games/index';
+
+function routeDeps(item: any) {
+  const saved: Record<string, any>[] = [];
+  const cleaned: string[][] = [];
+  const deps: Box3dRouteDeps = {
+    findItem: async (id, collectionId) => (item && id === String(item._id) && collectionId === item.collection ? item : null),
+    candidates: async () => [{ id: 42, title: 'Streets of Rage', year: 1991, systemId: '1', thumb: '/api/games/screenscraper/media?x' }],
+    fetchFor: async (_item, game) => ({ box3d_source: 'texture', box3d_texture: `/uploads/items/item-new-${game}.jpg`, box3d_geometry: 'width=1061,height=680,front=484,spine=96', box3d_region: 'eu', screenscraper_id: game }),
+    save: async (_item, fields) => { saved.push(fields); },
+    cleanup: async images => { cleaned.push(images); }
+  };
+  return { deps, saved, cleaned };
+}
+
+function call(handler: any, params: { id: string; body?: any; collection?: string }) {
+  let status = 200;
+  let body: any;
+  const res: any = {
+    locals: { activeCollectionId: params.collection ?? 'c1' },
+    status(code: number) { status = code; return res; },
+    json(value: any) { body = value; return res; }
+  };
+  const req: any = { params: { id: params.id }, body: params.body || {}, language: 'fr', res };
+  return Promise.resolve(handler(req, res)).then(() => ({ status, body }));
+}
+
+const OWNED = { _id: 'g1', collection: 'c1', title: 'Streets of Rage', platform: 'Sega Mega Drive', box3d_source: 'texture', box3d_texture: '/uploads/items/item-old.jpg' };
+
+test('choosing "no 3D box" writes none and lets the old print go', async () => {
+  const { deps, saved, cleaned } = routeDeps(OWNED);
+  assert.deepEqual(await call(box3dChooseRoute(deps), { id: 'g1', body: { none: true } }), { status: 200, body: { success: true } });
+  assert.deepEqual(saved, [{ box3d_source: 'none', box3d_texture: '', box3d_geometry: '', box3d_region: '' }]);
+  assert.deepEqual(cleaned, [['/uploads/items/item-old.jpg']]);
+});
+
+test('choosing another game writes what was fetched for it', async () => {
+  const { deps, saved, cleaned } = routeDeps(OWNED);
+  await call(box3dChooseRoute(deps), { id: 'g1', body: { game: 42 } });
+  assert.equal(saved[0]!.screenscraper_id, 42);
+  assert.equal(saved[0]!.box3d_texture, '/uploads/items/item-new-42.jpg');
+  assert.deepEqual(cleaned, [['/uploads/items/item-old.jpg']]);
+});
+
+test('"try again" hands the game back to the background lookup', async () => {
+  const { deps, saved } = routeDeps(OWNED);
+  await call(box3dChooseRoute(deps), { id: 'g1', body: { retry: true } });
+  assert.equal(saved[0]!.box3d_source, '');
+});
+
+test('a game of another collection, or a malformed choice, changes nothing', async () => {
+  const { deps, saved } = routeDeps(OWNED);
+  assert.equal((await call(box3dChooseRoute(deps), { id: 'g1', body: { none: true }, collection: 'c2' })).status, 404);
+  assert.equal((await call(box3dCandidatesRoute(deps), { id: 'g1', collection: 'c2' })).status, 404);
+  assert.equal((await call(box3dChooseRoute(deps), { id: 'g1', body: { game: 'x' } })).status, 400);
+  assert.equal(saved.length, 0);
+});
+
+test('the 3D box routes are for editors only', () => {
+  const routes = (gamesPlugin.apiRoutes || []).filter(r => r.path.startsWith('/api/games/box3d/'));
+  assert.equal(routes.length, 2);
+  assert.ok(routes.every(r => r.requireEditor === true));
+});

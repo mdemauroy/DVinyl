@@ -53,6 +53,20 @@ describe('3D boxes of the games', { skip: !backend }, () => {
     assert.match(page, /class="shelf-art"/);
   });
 
+  it('offers editors to choose another box on the game\'s page', async () => {
+    assert.match((await admin.get(`/game/${gameId}`)).text, /data-box3d-choose/);
+  });
+
+  it('"no 3D box" goes back to the flat cover, and the choice stays on offer', async () => {
+    const reply = await admin.postJson(`/api/games/box3d/${gameId}`, { none: true });
+    assert.equal(reply.status, 200);
+    const page = (await admin.get(`/game/${gameId}`)).text;
+    assert.doesNotMatch(page, /data-box3d="interactive" style=/);
+    assert.match(page, /data-box3d-choose/);
+    assert.equal((await admin.postJson(`/api/games/box3d/${gameId}`, { retry: true })).status, 200);
+    assert.match((await admin.get(`/game/${gameId}`)).text, /data-box3d="interactive" style=/);
+  });
+
   it('a digital game keeps its flat cover', async () => {
     await saveItem(admin, 'games', {
       title: 'Sonic Mania', developer: 'Sega', platform: 'PC', format: 'digital',
