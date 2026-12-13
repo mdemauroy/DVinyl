@@ -1,4 +1,5 @@
 import express from 'express';
+import { assetUrl } from './core/assetUrl';
 import session from 'express-session';
 import path from 'path';
 import { checkUser } from './middleware/authMiddleware.js';
@@ -120,6 +121,8 @@ app.set('view engine', 'ejs');
 app.set('views', [path.join(__dirname, 'views'), path.join(__dirname, 'core/views')]);
 // Card bodies are resolved from the plugin declarations, not inlined per grid
 app.locals.getCardLines = getCardLines;
+// A stylesheet's address with a fingerprint of its content (core/assetUrl.ts).
+app.locals.assetUrl = assetUrl;
 app.locals.getTableColumns = getTableColumns;
 app.locals.getTableCell = getTableCell;
 app.locals.getCornerBadge = getCornerBadge;

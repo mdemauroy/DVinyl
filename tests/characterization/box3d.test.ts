@@ -34,6 +34,9 @@ describe('3D boxes of the games', { skip: !backend }, () => {
   it('shows a still box in the collection grid', async () => {
     const page = (await admin.get('/collection?type=games')).text;
     assert.match(page, /data-box3d="still"/);
+    // The phones' service worker keeps /styles/ until the app version changes: the
+    // address changes with the file instead.
+    assert.match(page, /\/styles\/box3d\.css\?v=[0-9a-f]{10}"/);
   });
 
   it('shows a box to turn on the detail page, on phones and computers, and keeps the gallery', async () => {
