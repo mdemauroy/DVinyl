@@ -309,3 +309,31 @@ test('an error page sent as a picture is no picture', async () => {
     if (saved.pw === undefined) delete process.env.SCREENSCRAPER_DEV_PASSWORD; else process.env.SCREENSCRAPER_DEV_PASSWORD = saved.pw;
   }
 });
+
+test('a backup carries the 3D print to its new name on restore', async () => {
+  const { writeBackupArchive, readBackupArchive } = await import('../core/backupArchive');
+  const { storeItemImage, managedItemImageFile } = await import('../core/itemImageStorage');
+  const fsp = await import('node:fs/promises');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { PassThrough } = await import('node:stream');
+  const print = await storeItemImage(png(4, 4));
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'box3d-backup-'));
+  const zip = path.join(dir, 'backup.zip');
+  const imported: string[] = [];
+  try {
+    const out = new PassThrough();
+    const chunks: Buffer[] = [];
+    out.on('data', c => chunks.push(c));
+    await writeBackupArchive(out, { albums: [{ _id: 'a1', title: 'Streets of Rage', box3d_source: 'texture', box3d_texture: print }] } as any);
+    out.end();
+    await fsp.writeFile(zip, Buffer.concat(chunks));
+    const { data, importedImages } = await readBackupArchive(zip);
+    imported.push(...importedImages);
+    assert.equal(importedImages.length, 1);
+    assert.equal(data.albums[0].box3d_texture, importedImages[0]);
+  } finally {
+    for (const image of [print, ...imported]) await fsp.rm(managedItemImageFile(image)!, { force: true });
+    await fsp.rm(dir, { recursive: true, force: true });
+  }
+});

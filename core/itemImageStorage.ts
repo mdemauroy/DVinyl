@@ -48,7 +48,9 @@ export function itemImageUrl(image: unknown): string {
 }
 
 // Where an item holds a picture of its own: what the sweeps ask the store for.
-const ITEM_IMAGE_FIELDS = ['cover_image', 'user_image', 'images', 'box3d_texture'];
+// `images` is a list; every other field holds one path. The games plugin's 3D box print
+// (plugins/games/box3d.ts) is one of them. The backup archive rewrites the same fields.
+export const ITEM_IMAGE_FIELDS = ['cover_image', 'user_image', 'images', 'box3d_texture'];
 
 export function managedItemImagesFrom(item: any): string[] {
   const values = [
