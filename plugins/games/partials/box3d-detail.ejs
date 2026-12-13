@@ -1,11 +1,18 @@
 <%# The 3D box of the detail page (#272), to turn by hand. Included by core/views/detail.ejs
-    twice: on a phone as a block of its own above the swiping gallery (inside it, a sideways
-    drag would both turn the box and swipe the gallery), and on a computer over the main
-    image frame, which a thumbnail of the gallery uncovers again.
+    twice: on a phone as a block of its own in place of the swiping gallery (inside it, a
+    sideways drag would both turn the box and swipe the gallery), and on a computer over the
+    main image frame. A 3D / photos switch shows one or the other, never both; the choice is
+    remembered by the browser, and a thumbnail of the gallery switches to the photos.
     Params: item, cover (box3dView), layout ('phone' | 'desktop'). %>
 <% const interactive = cover.mode !== 'render'; %>
+<% const viewSwitch = (extra) => `
+    <div class="box3d-switch ${extra}" role="group" aria-label="${t('box3d.switch_label')}" data-box3d-switch hidden>
+        <button type="button" data-box3d-view="3d" aria-pressed="true"><i class="fa-solid fa-cube mr-1" aria-hidden="true"></i>${t('box3d.view_3d')}</button>
+        <button type="button" data-box3d-view="photo" aria-pressed="false"><i class="fa-regular fa-image mr-1" aria-hidden="true"></i>${t('box3d.view_photo')}</button>
+    </div>`; %>
 <% if (layout === 'phone') { %>
-    <div class="relative h-80 mb-4" data-box3d-phone>
+    <div class="flex justify-center mb-3"><%- viewSwitch('') %></div>
+    <div class="relative h-80" data-box3d-phone>
         <div class="box3d-frame">
             <%- include('box3d', { cover, mode: interactive ? 'interactive' : 'still', title: item.title }) %>
         </div>
@@ -16,10 +23,7 @@
             <%- include('box3d', { cover, mode: interactive ? 'interactive' : 'still', title: item.title }) %>
         </div>
     </div>
-    <button type="button" data-cover-layer-show hidden
-        class="absolute top-4 left-4 z-[6] bg-white/90 dark:bg-black/60 backdrop-blur-md text-neutral-900 dark:text-white text-xs font-bold px-3 py-1 rounded-full border border-black/5 dark:border-white/10 shadow-sm">
-        <i class="fa-solid fa-cube mr-1" aria-hidden="true"></i><%= t('box3d.show') %>
-    </button>
+    <%- viewSwitch('absolute top-4 left-4 z-[6]') %>
     <script>
     (() => {
         // Drag to turn, double tap or double click back to the front, arrow keys when
@@ -63,13 +67,41 @@
             }
         });
 
-        // A thumbnail of the gallery shows its picture: the box steps aside until asked back.
+        // One view at a time: the box, or the photos (the phone's swiping gallery, the
+        // computer's main image). The switch shows only where there are photos to switch to.
+        const KEY = 'dvinyl.box3d.view';
         const layer = document.querySelector('[data-cover-layer]');
-        const show = document.querySelector('[data-cover-layer-show]');
-        document.querySelectorAll('[data-gallery-label]').forEach(button => {
-            button.addEventListener('click', () => { layer.hidden = true; show.hidden = false; });
+        const phoneBox = document.querySelector('[data-box3d-phone]');
+        const phoneGallery = document.getElementById('phoneGallery');
+        const phoneDots = document.querySelector('[data-phone-dot]')?.parentElement || null;
+        const remembered = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+        const show = (view, keep) => {
+            const box = view !== 'photo';
+            // Through display, not `hidden`: the gallery's own `flex` class would win over it.
+            const shown = (element, visible) => { if (element) element.style.display = visible ? '' : 'none'; };
+            shown(layer, box);
+            if (phoneGallery) {
+                shown(phoneBox, box);
+                shown(phoneGallery, !box);
+                shown(phoneDots, !box);
+            }
+            document.querySelectorAll('[data-box3d-view]').forEach(button => {
+                button.setAttribute('aria-pressed', String((button.dataset.box3dView === '3d') === box));
+            });
+            if (keep) { try { localStorage.setItem(KEY, box ? '3d' : 'photo'); } catch {} }
+        };
+        document.querySelectorAll('[data-box3d-switch]').forEach(group => {
+            // Without photos (on a phone: no gallery) there is nothing to switch to.
+            const phone = !!group.closest('.md\\:hidden');
+            group.hidden = phone && !phoneGallery;
         });
-        show.addEventListener('click', () => { layer.hidden = false; show.hidden = true; });
+        document.querySelectorAll('[data-box3d-view]').forEach(button => {
+            button.addEventListener('click', () => show(button.dataset.box3dView, true));
+        });
+        document.querySelectorAll('[data-gallery-label]').forEach(button => {
+            button.addEventListener('click', () => show('photo', false));
+        });
+        show(remembered() === 'photo' ? 'photo' : '3d', false);
     })();
     </script>
 <% } %>

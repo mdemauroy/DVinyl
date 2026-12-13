@@ -2842,7 +2842,6 @@
     "setting": "3D boxes",
     "setting_hint": "Shows games as 3D boxes: still in the grids, turnable on the detail page, with their real spine on the furniture. The pictures come from ScreenScraper. Real box prints need a ScreenScraper member account; without one, the box is made from the cover.",
     "turn_label": "Box of {{title}}, drag to turn it",
-    "show": "3D",
     "choose": "Choose another 3D box",
     "close": "Close",
     "searching": "Searching ScreenScraper…",
@@ -2850,6 +2849,9 @@
     "unavailable": "ScreenScraper is not available right now. Try again later.",
     "saving": "Saving…",
     "none": "No 3D box",
-    "retry": "Try again automatically"
+    "retry": "Try again automatically",
+    "switch_label": "Show the 3D box or the photos",
+    "view_3d": "3D",
+    "view_photo": "Photos"
   }
 }

@@ -164,3 +164,22 @@
    the image underneath. The frame's fullscreen button comes after it and stays above it,
    so the lightbox is still one click away when no gallery thumbnail uncovers the image. */
 [data-cover-layer] ~ button { z-index: 6; }
+
+/* The detail page's 3D / photos switch: one view at a time. */
+.box3d-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.9);
+  border: 1px solid rgb(0 0 0 / 0.06);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  backdrop-filter: blur(12px);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: rgb(23 23 23);
+}
+.dark .box3d-switch { background: rgb(0 0 0 / 0.6); border-color: rgb(255 255 255 / 0.1); color: #fff; }
+.box3d-switch[hidden] { display: none; }
+.box3d-switch button { padding: 0.25rem 0.75rem; border-radius: 9999px; opacity: 0.7; }
+.box3d-switch button[aria-pressed="true"] { background: var(--highlight); color: var(--on-highlight); opacity: 1; }

@@ -41,6 +41,11 @@ describe('3D boxes of the games', { skip: !backend }, () => {
     // The boxes themselves, not the script that looks them up.
     assert.equal(page.match(/data-box3d="interactive" style=/g)?.length, 2);
     assert.match(page, /id="galleryStrip"/);
+    // One view at a time: a 3D / photos switch on a phone and on a computer.
+    assert.equal(page.match(/data-box3d-switch /g)?.length, 2);
+    assert.equal(page.match(/data-box3d-view="3d"/g)?.length, 2);
+    assert.equal(page.match(/data-box3d-view="photo"/g)?.length, 2);
+    assert.doesNotMatch(page, /data-cover-layer-show/);
   });
 
   it('stands on the furniture on a spine made from its cover', async () => {
