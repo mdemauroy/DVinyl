@@ -67,6 +67,23 @@ describe('3D boxes of the games', { skip: !backend }, () => {
     assert.match((await admin.get(`/game/${gameId}`)).text, /data-box3d="interactive" style=/);
   });
 
+  it('an edit form neither carries nor puts back the box the server chose', async () => {
+    assert.equal((await admin.postJson(`/api/games/box3d/${gameId}`, { none: true })).status, 200);
+    assert.doesNotMatch((await admin.get(`/game/edit/${gameId}`)).text, /name="box3d_|name="screenscraper_id"/);
+    // A tab opened before another box was chosen still posts the old one.
+    const reply = await saveItem(admin, 'games', {
+      mongo_id: gameId, title: 'Streets of Rage', developer: 'Sega', platform: 'Sega Mega Drive', format: 'physical',
+      box3d_source: 'texture', box3d_texture: '/uploads/items/item-0b0b0b0b-0000-4000-8000-000000000002.jpg',
+      box3d_geometry: 'width=1061,height=680,front=484,spine=96', screenscraper_id: 7
+    });
+    assert.equal(reply.status, 302);
+    const item = itemByTitle(await exportInstance(admin), 'Streets of Rage');
+    assert.equal(item.box3d_source, 'none');
+    assert.ok(!item.box3d_texture);
+    assert.ok(!item.screenscraper_id);
+    assert.equal((await admin.postJson(`/api/games/box3d/${gameId}`, { retry: true })).status, 200);
+  });
+
   it('a digital game keeps its flat cover', async () => {
     await saveItem(admin, 'games', {
       title: 'Sonic Mania', developer: 'Sega', platform: 'PC', format: 'digital',

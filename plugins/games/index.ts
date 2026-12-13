@@ -259,11 +259,11 @@ export const gamesPlugin: PluginDefinition = {
     completionCompletely: { type: 'number' },
     // The 3D box (#272, box3d.ts): ScreenScraper's print of the whole box, how it folds,
     // and where it came from. Written by the background lookup, never by the forms.
-    box3d_texture: { type: 'text' },
-    box3d_geometry: { type: 'text' },
-    box3d_source: { type: 'text' },
-    box3d_region: { type: 'text' },
-    screenscraper_id: { type: 'number' }
+    box3d_texture: { type: 'text', systemOnly: true },
+    box3d_geometry: { type: 'text', systemOnly: true },
+    box3d_source: { type: 'text', systemOnly: true },
+    box3d_region: { type: 'text', systemOnly: true },
+    screenscraper_id: { type: 'number', systemOnly: true }
   },
 
   formats: [
