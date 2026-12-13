@@ -623,8 +623,14 @@ export function isScreenScraperQuotaSpent(): boolean {
   return quotaSpent();
 }
 
-/** The system a platform name designates, '' when none does. */
-export function systemIdForPlatform(platform: unknown): Promise<string> {
+/**
+ * The system a platform name designates, '' when none does. Throws (status 503) when the
+ * list of systems could not be loaded: then no platform can be told unknown.
+ */
+export async function systemIdForPlatform(platform: unknown): Promise<string> {
+  if ((await screenScraperSystems()).length === 0) {
+    throw Object.assign(new Error('ScreenScraper systems unavailable'), { status: 503 });
+  }
   return systemIdFor(platform);
 }
 

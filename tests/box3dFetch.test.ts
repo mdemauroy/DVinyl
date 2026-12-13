@@ -177,7 +177,7 @@ const game = (title: string, extra: Record<string, any> = {}) => ({ title, platf
 test('the sweep takes at most five physical games or consoles never looked up', async () => {
   const items = Array.from({ length: 8 }, (_, i) => game(`G${i}`));
   const { deps, saved, fetched } = sweepDeps(items, async () => ({ box3d_source: 'texture' }));
-  assert.deepEqual(await box3dSweepOnce(deps), { done: 5, stoppedOnQuota: false });
+  assert.deepEqual(await box3dSweepOnce(deps), { done: 5, stoppedOnQuota: false, unavailable: false });
   assert.deepEqual(fetched, ['G0', 'G1', 'G2', 'G3', 'G4']);
   assert.equal(saved.length, 5);
 });
@@ -204,17 +204,50 @@ test('a spent quota stops the pass and leaves the rest untouched', async () => {
     if (calls === 2) { const e: any = new Error('quota'); e.status = 430; throw e; }
     return { box3d_source: 'texture' };
   });
-  assert.deepEqual(await box3dSweepOnce(deps), { done: 1, stoppedOnQuota: true });
+  assert.deepEqual(await box3dSweepOnce(deps), { done: 1, stoppedOnQuota: true, unavailable: false });
   assert.deepEqual(saved.map(s => s.title), ['A']);
 });
 
-test('any other failure marks the game generated and the pass goes on', async () => {
-  const { deps, saved } = sweepDeps([game('A'), game('B')], async item => {
-    if (item.title === 'A') throw new Error('unreadable answer');
-    return { box3d_source: 'texture' };
+test('when every lookup of a pass fails, ScreenScraper is out: nothing is written', async () => {
+  const { deps, saved, fetched } = sweepDeps([game('A'), game('B'), game('C')], async () => {
+    const e: any = new Error('closed to non-members'); e.status = 401; throw e;
   });
-  await box3dSweepOnce(deps);
-  assert.deepEqual(saved, [{ title: 'A', fields: { box3d_source: 'generated' } }, { title: 'B', fields: { box3d_source: 'texture' } }]);
+  assert.deepEqual(await box3dSweepOnce(deps), { done: 0, stoppedOnQuota: false, unavailable: true });
+  assert.deepEqual(saved, []);
+  assert.deepEqual(fetched, ['A', 'B', 'C']);
+});
+
+test('a game that keeps failing while others succeed gets the generated box on its third pass', async () => {
+  const failures = new Map<string, number>();
+  const items = [game('Broken', { _id: 'b' }), game('Fine', { _id: 'f' })];
+  const run = async () => {
+    const { deps, saved } = sweepDeps(items, async item => {
+      if (item.title === 'Broken') throw new Error('unreadable answer');
+      return { box3d_source: 'texture' };
+    });
+    deps.failures = failures;
+    await box3dSweepOnce(deps);
+    return saved;
+  };
+  assert.deepEqual((await run()).map(s => s.title), ['Fine']);
+  assert.deepEqual((await run()).map(s => s.title), ['Fine']);
+  assert.deepEqual(await run(), [{ title: 'Fine', fields: { box3d_source: 'texture' } }, { title: 'Broken', fields: { box3d_source: 'generated' } }]);
+  assert.equal(failures.has('b'), false);
+});
+
+test('a system list that could not be loaded is an outage, not an unknown platform', async () => {
+  const { systemIdForPlatform } = await import('../plugins/games/screenscraper');
+  const saved = { fetch: globalThis.fetch, id: process.env.SCREENSCRAPER_DEV_ID, pw: process.env.SCREENSCRAPER_DEV_PASSWORD };
+  process.env.SCREENSCRAPER_DEV_ID = 'dev';
+  process.env.SCREENSCRAPER_DEV_PASSWORD = 'pw';
+  globalThis.fetch = (async () => new Response('API closed', { status: 503 })) as any;
+  try {
+    await assert.rejects(systemIdForPlatform('Sega Mega Drive'), (err: any) => err.status === 503);
+  } finally {
+    globalThis.fetch = saved.fetch;
+    if (saved.id === undefined) delete process.env.SCREENSCRAPER_DEV_ID; else process.env.SCREENSCRAPER_DEV_ID = saved.id;
+    if (saved.pw === undefined) delete process.env.SCREENSCRAPER_DEV_PASSWORD; else process.env.SCREENSCRAPER_DEV_PASSWORD = saved.pw;
+  }
 });
 
 test('collections that turned the 3D boxes off are left out of the query', async () => {

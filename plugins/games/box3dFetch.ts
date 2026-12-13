@@ -183,29 +183,60 @@ export interface Box3dSweepDeps {
   languageOf(item: any): Promise<string>;
   fetch(item: any, language: string): Promise<Record<string, any>>;
   save(item: any, fields: Record<string, any>): Promise<void>;
+  /** How many passes in a row each item's lookup failed, by id. Kept between passes. */
+  failures?: Map<string, number>;
 }
 
-/** One pass. Stops at the first refusal for quota or threads, leaving the rest for later. */
-export async function box3dSweepOnce(deps: Box3dSweepDeps): Promise<{ done: number; stoppedOnQuota: boolean }> {
+// A lookup that fails while others succeed is that item's own problem: after this many
+// passes it gets the box built on its cover. "Réessayer" on its page asks again.
+const ITEM_FAILURES_BEFORE_GENERATED = 3;
+const sweepFailures = new Map<string, number>();
+
+/**
+ * One pass. Stops at the first refusal for quota or threads, leaving the rest for later.
+ * When every lookup of the pass fails, ScreenScraper itself is out (closed, down,
+ * credentials refused): nothing is written, so an outage never costs a box.
+ */
+export async function box3dSweepOnce(
+  deps: Box3dSweepDeps
+): Promise<{ done: number; stoppedOnQuota: boolean; unavailable: boolean }> {
+  const failures = deps.failures || sweepFailures;
   const disabled = await deps.disabledCollections();
   const items = (await deps.pending(SWEEP_BATCH * 4, disabled)).filter(isBox3dCandidate).slice(0, SWEEP_BATCH);
   let done = 0;
+  let succeeded = 0;
+  const failed: any[] = [];
   for (const item of items) {
     let result: Record<string, any>;
     try {
       result = await deps.fetch(item, await deps.languageOf(item));
     } catch (err: any) {
       // Not today: the quota is spent or the threads are busy. Tried again on a later pass.
-      if (err?.status === 429 || err?.status === 430) return { done, stoppedOnQuota: true };
-      // Anything else would fail the same way every minute: the item gets the box built
-      // on its cover, and "Réessayer" on its page asks again.
+      if (err?.status === 429 || err?.status === 430) return { done, stoppedOnQuota: true, unavailable: false };
       console.error('[BOX3D] Lookup failed:', err?.message || err);
-      result = { box3d_source: 'generated' };
+      failed.push(item);
+      continue;
     }
+    succeeded += 1;
+    failures.delete(failureKey(item));
     await deps.save(item, result);
     done += 1;
   }
-  return { done, stoppedOnQuota: false };
+  if (failed.length && succeeded === 0) return { done, stoppedOnQuota: false, unavailable: true };
+  // Others went through: these failures are the items' own.
+  for (const item of failed) {
+    const key = failureKey(item);
+    const count = (failures.get(key) || 0) + 1;
+    if (count < ITEM_FAILURES_BEFORE_GENERATED) { failures.set(key, count); continue; }
+    failures.delete(key);
+    await deps.save(item, { box3d_source: 'generated' });
+    done += 1;
+  }
+  return { done, stoppedOnQuota: false, unavailable: false };
+}
+
+function failureKey(item: any): string {
+  return String(item?._id ?? item?.title ?? '');
 }
 
 /** The store behind a pass, for the scheduler. */
@@ -237,13 +268,17 @@ export const box3dStore: Box3dSweepDeps = {
 };
 
 let sweeping = false;
+// After an outage, the passes wait this long before asking ScreenScraper again.
+const SWEEP_PAUSE_AFTER_OUTAGE_MS = 15 * 60 * 1000;
+let pausedUntil = 0;
 
 /** Runs a pass now unless one is going, the quota is spent or ScreenScraper is not set up. */
 export async function runBox3dSweep(deps: Box3dSweepDeps = box3dStore): Promise<void> {
-  if (sweeping || !isScreenScraperConfigured() || isScreenScraperQuotaSpent()) return;
+  if (sweeping || Date.now() < pausedUntil || !isScreenScraperConfigured() || isScreenScraperQuotaSpent()) return;
   sweeping = true;
   try {
-    await box3dSweepOnce(deps);
+    const pass = await box3dSweepOnce(deps);
+    if (pass.unavailable) pausedUntil = Date.now() + SWEEP_PAUSE_AFTER_OUTAGE_MS;
   } catch (err: any) {
     console.error('[BOX3D] Pass failed:', err?.message || err);
   } finally {
