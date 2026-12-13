@@ -2837,5 +2837,10 @@
     "invalid_message": "Ce lien d'invitation est invalide, a déjà servi ou a expiré. Demande-en un nouveau à l'admin de la collection.",
     "err_missing": "Remplis tous les champs.",
     "err_mismatch": "Les deux mots de passe ne correspondent pas."
+  },
+  "box3d": {
+    "setting": "Jaquettes 3D",
+    "setting_hint": "Affiche les jeux en boîtes 3D : figées dans les grilles, à faire tourner sur la fiche, avec leur vraie tranche dans le meuble. Les images viennent de ScreenScraper.",
+    "turn_label": "Boîte de {{title}}, glisser pour la tourner"
   }
 }

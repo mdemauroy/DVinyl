@@ -8,6 +8,7 @@ import {
 import { gamesImporters } from './importers';
 import { escapeRegExp, fetchJson } from '../../core/helpers';
 import { igdbRequest } from './igdbHelper';
+import { box3dView } from './box3d';
 import { db } from '../../core/db';
 import { and, ci, eq, idOf, missing, ne, or, textOrUnset, Filter } from '../../core/db/query';
 import { withRegion } from '../../core/metadataLanguage';
@@ -174,6 +175,15 @@ export const gamesPlugin: PluginDefinition = {
   },
   importers: gamesImporters,
   partialsPath: 'plugins/games/partials',
+  // The 3D boxes (#272): a game ScreenScraper has the print of, or one built on its cover.
+  customCover(item: any, pluginSettings: Record<string, any>) {
+    const view = box3dView(item, pluginSettings?.box3d !== false);
+    return view.mode === 'flat' ? null : view;
+  },
+  gridCoverPartial: 'box3d-grid.ejs',
+  settings: [
+    { key: 'box3d', label: 'box3d.setting', type: 'boolean', default: true, description: 'box3d.setting_hint' }
+  ],
   detailZones: [
     { id: 'badge', partial: 'game-status.ejs' },
     { id: 'sidebar', partial: 'status-blocks.ejs' },

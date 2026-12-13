@@ -80,3 +80,43 @@ test('match: exact normalised title, else same year ±1, else none', () => {
   assert.equal(pickMatch([{ id: 7, title: 'Columns', year: 1990 }], 'Streets of Rage', 1991), null);
   assert.equal(pickMatch([], 'Streets of Rage', 1991), null);
 });
+
+import path from 'node:path';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const ejs = require('ejs');
+
+const COVER_VIEW = path.join(__dirname, '../views/partials/item-cover.ejs');
+const coverLocals = (plugin: any) => ({
+  item: { _id: 'i1', title: 'Streets of Rage', cover_image: '/uploads/items/item-c.jpg' },
+  plugin,
+  gridAspect: 'aspect-[2/3]',
+  settings: { pluginSettings: {} },
+  showBadge: false,
+  itemImageUrl: (v: string) => v,
+  t: (k: string) => k
+});
+
+test('a grid tile is today\'s cover when the plugin draws nothing of its own', async () => {
+  const html = await ejs.renderFile(COVER_VIEW, coverLocals({ aspectRatioClass: 'aspect-[2/3]' }));
+  assert.match(html, /<img src="\/uploads\/items\/item-c\.jpg"/);
+  assert.doesNotMatch(html, /data-box3d/);
+});
+
+test('a grid tile shows the plugin\'s own cover when it has one for the item', async () => {
+  const plugin = {
+    aspectRatioClass: 'aspect-[2/3]',
+    partialsPath: 'plugins/games/partials',
+    gridCoverPartial: 'box3d-grid.ejs',
+    customCover: () => ({ mode: 'texture', url: '/uploads/items/item-t.jpg', geometry: { width: 1061, height: 680, front: 484, spine: 96 } })
+  };
+  const html = await ejs.renderFile(COVER_VIEW, coverLocals(plugin));
+  assert.match(html, /data-box3d="still"/);
+  assert.match(html, /item-t\.jpg/);
+  assert.doesNotMatch(html, /class="relative z-10 w-full h-full/);
+});
+
+test('a plugin that has nothing of its own for one item leaves that tile as it is', async () => {
+  const plugin = { aspectRatioClass: 'aspect-[2/3]', partialsPath: 'plugins/games/partials', gridCoverPartial: 'box3d-grid.ejs', customCover: () => null };
+  const html = await ejs.renderFile(COVER_VIEW, coverLocals(plugin));
+  assert.doesNotMatch(html, /data-box3d/);
+});

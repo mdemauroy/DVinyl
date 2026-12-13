@@ -1,0 +1,49 @@
+<%# A game as a 3D box (#272), cut from the print of the whole box (plugins/games/box3d.ts).
+    Params:
+      cover  the view box3dView() gave: texture, render or generated
+      mode   'still' (the grids) or 'interactive' (the detail page)
+      title  for the accessible name
+    Sized by its container (public/styles/box3d.css): the box is as tall as the frame
+    allows, every other length follows from the print's own proportions. %>
+<%
+    const fixed = (n) => Number(n).toFixed(4);
+    const boxTitle = locals.title || '';
+    let vars = '';
+    if (cover.mode === 'texture') {
+        const g = cover.geometry;
+        // Everything as a share of the box's height, which the stylesheet sets.
+        vars = `--rw:${fixed(g.width / g.height)};--rf:${fixed(g.front / g.height)};--rs:${fixed(g.spine / g.height)};`;
+    } else {
+        // A box built on a cover: the usual proportions of a game case.
+        vars = '--rf:0.7100;--rs:0.1000;';
+    }
+    // Quotes, brackets and spaces escaped, so the address cannot close the url() early.
+    const src = itemImageUrl(cover.url);
+    const image = `background-image:url('${String(src).replace(/['"\\()\s]/g, c => encodeURIComponent(c))}');`;
+%>
+<% if (cover.mode === 'render') { %>
+    <div class="box3d box3d-render" data-box3d="<%= mode %>">
+        <img src="<%= src %>" alt="" loading="lazy" draggable="false">
+    </div>
+<% } else { %>
+    <div class="box3d box3d-<%= cover.mode %>" data-box3d="<%= mode %>" style="<%= vars %>"
+        <% if (mode === 'interactive') { %>tabindex="0" role="img" aria-label="<%= t('box3d.turn_label', { title: boxTitle }) %>"<% } %>>
+        <div class="box3d-body">
+            <% if (cover.mode === 'texture') { %>
+                <div class="box3d-face box3d-front box3d-print" style="<%= image %>"></div>
+                <div class="box3d-face box3d-back box3d-print" style="<%= image %>"></div>
+                <div class="box3d-face box3d-spine box3d-print" style="<%= image %>"></div>
+            <% } else { %>
+                <div class="box3d-face box3d-front box3d-cover" style="<%= image %>"></div>
+                <div class="box3d-face box3d-back"></div>
+                <div class="box3d-face box3d-spine box3d-made-spine">
+                    <span class="box3d-spine-art" style="<%= image %>"></span>
+                    <span class="box3d-spine-title"><%= boxTitle %></span>
+                </div>
+            <% } %>
+            <div class="box3d-face box3d-side"></div>
+            <div class="box3d-face box3d-top"></div>
+            <div class="box3d-face box3d-bottom"></div>
+        </div>
+    </div>
+<% } %>

@@ -2837,5 +2837,10 @@
     "invalid_message": "This invite link is invalid, has already been used or has expired. Ask the collection admin for a new one.",
     "err_missing": "Fill in every field.",
     "err_mismatch": "The two passwords do not match."
+  },
+  "box3d": {
+    "setting": "3D boxes",
+    "setting_hint": "Shows games as 3D boxes: still in the grids, turnable on the detail page, with their real spine on the furniture. The pictures come from ScreenScraper.",
+    "turn_label": "Box of {{title}}, drag to turn it"
   }
 }
