@@ -19,10 +19,20 @@
             <i class="fa-solid fa-arrow-left mr-2"></i> <%= t('common.back_to_search') %>
         </a>
         <% } %>
+        <%# Both ways to add, at the top as at the bottom, so a long form need not be
+            scrolled through; on a phone the wishlist one is its icon alone. %>
+        <div class="flex items-center gap-2 flex-shrink-0">
+        <button type="submit" form="confirm-form" name="in_wishlist" value="true" data-top-add="wishlist"
+            title="<%= t('confirm_' + plugin.i18nKey + '.btn_wishlist', { defaultValue: t('confirm_vinyl.btn_wishlist') }) %>"
+            aria-label="<%= t('confirm_' + plugin.i18nKey + '.btn_wishlist', { defaultValue: t('confirm_vinyl.btn_wishlist') }) %>"
+            class="flex-shrink-0 border border-pink-500/60 text-pink-600 dark:text-pink-400 hover:bg-pink-500 hover:text-white font-bold rounded-lg text-xs px-3 sm:px-4 py-2.5 transition-colors flex items-center justify-center gap-2">
+            <i class="fa-solid fa-gift"></i><span class="hidden sm:inline"><%= t('confirm_' + plugin.i18nKey + '.btn_wishlist', { defaultValue: t('confirm_vinyl.btn_wishlist') }) %></span>
+        </button>
         <button type="submit" form="confirm-form" name="in_wishlist" value="false"
             class="flex-shrink-0 text-white bg-primary-theme hover:brightness-110 font-bold rounded-lg text-xs px-4 py-2.5 transition-transform hover:scale-[1.02] flex items-center justify-center gap-2 shadow-lg shadow-primary-theme/20">
             <i class="fa-solid fa-check"></i> <%= t('confirm_' + plugin.i18nKey + '.btn_collection', { defaultValue: t('confirm_vinyl.btn_collection') }) %>
         </button>
+        </div>
     </nav>
 
     <%# Members of the reader's collections who wish for this release, or for the same

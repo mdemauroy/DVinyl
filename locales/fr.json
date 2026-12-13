@@ -2861,6 +2861,8 @@
   "game_condition": {
     "title": "État de l'exemplaire",
     "hint": "Remplissez la barre de vie de chaque élément (5 = parfait état), « Absent » s'il manque. Touchez à nouveau la dernière case remplie pour effacer la note.",
+    "top_wish_notice": "L'état des éléments n'est pas saisi. Touchez à nouveau le bouton pour ajouter quand même à la liste de souhaits.",
+    "fill_now": "Saisir l'état",
     "absent": "Absent",
     "unrated": "Non noté",
     "game": "Jeu",

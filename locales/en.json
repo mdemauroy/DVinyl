@@ -2861,6 +2861,8 @@
   "game_condition": {
     "title": "Condition of this copy",
     "hint": "Fill each element's health bar (5 = mint), “Missing” if it is not there. Tap the last filled segment again to clear it.",
+    "top_wish_notice": "The condition of the parts is not rated. Tap the button again to add to the wishlist anyway.",
+    "fill_now": "Rate it",
     "absent": "Missing",
     "unrated": "Not rated",
     "game": "Game",

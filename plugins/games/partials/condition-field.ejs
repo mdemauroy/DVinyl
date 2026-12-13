@@ -24,7 +24,7 @@
     const cartridge = /\b(nes|famicom|snes|super nintendo|nintendo entertainment|nintendo 64|n64|game ?boy|gba|ds|3ds|switch|virtual boy|mega ?drive|genesis|master system|game gear|sg-1000|32x|atari|lynx|jaguar|coleco|intellivision|vectrex|odyssey|neo ?geo(?! ?cd)|pc ?engine(?! ?cd)|turbografx(?!-? ?cd)|wonderswan|pok[eé]mon mini|pico)\b/i;
     const isCart = cartridge.test(String(item.platform || ''));
 %>
-<div class="mt-6" data-condition-field data-cartridge="<%= cartridge.source %>">
+<div class="mt-6 scroll-mt-24" data-condition-field data-notice="<%= t('game_condition.top_wish_notice') %>" data-fill-now="<%= t('game_condition.fill_now') %>" data-cartridge="<%= cartridge.source %>">
     <label class="block mb-1 text-sm font-bold uppercase tracking-widest opacity-60"><%= t('game_condition.title') %></label>
     <p class="text-xs opacity-50 mb-3"><%= t('game_condition.hint') %></p>
     <input type="hidden" name="condition_json" value="<%= JSON.stringify(stored) %>">
@@ -118,5 +118,42 @@
             form.addEventListener('change', event => { if (event.target.name === 'platform') media(); });
         }
         draw();
+
+        // The wishlist button at the top of the page adds without going past this field: the
+        // first tap, when nothing is rated, says so and offers to rate; a second tap adds.
+        const topWish = document.querySelector('button[data-top-add="wishlist"]');
+        let armed = false, timer = null, toast = null;
+        function rated() {
+            const current = kind();
+            return Array.from(box.querySelectorAll('[data-condition-row]'))
+                .some(row => row.dataset.kinds.split(' ').includes(current) && typeof values[row.dataset.conditionRow] === 'number');
+        }
+        function dismiss() {
+            armed = false;
+            clearTimeout(timer);
+            if (toast) { toast.remove(); toast = null; }
+        }
+        if (topWish) topWish.addEventListener('click', event => {
+            if (armed || rated()) { dismiss(); return; }
+            event.preventDefault();
+            armed = true;
+            toast = document.createElement('div');
+            toast.setAttribute('role', 'status');
+            toast.dataset.conditionNotice = '';
+            toast.className = 'fixed left-1/2 -translate-x-1/2 top-20 z-50 w-[calc(100%-2rem)] max-w-md rounded-xl bg-gray-900 text-white dark:bg-white dark:text-gray-900 shadow-2xl px-4 py-3 text-sm flex items-start gap-3';
+            const icon = document.createElement('i');
+            icon.className = 'fa-solid fa-triangle-exclamation text-amber-400 dark:text-amber-500 mt-0.5';
+            const text = document.createElement('span');
+            text.className = 'flex-1';
+            text.textContent = box.dataset.notice;
+            const fill = document.createElement('button');
+            fill.type = 'button';
+            fill.className = 'font-bold underline whitespace-nowrap';
+            fill.textContent = box.dataset.fillNow;
+            fill.addEventListener('click', () => { dismiss(); box.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+            toast.append(icon, text, fill);
+            document.body.appendChild(toast);
+            timer = setTimeout(dismiss, 6000);
+        });
     })();
 </script>
