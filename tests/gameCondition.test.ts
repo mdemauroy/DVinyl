@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { cleanCondition, parseCondition, conditionIcons } from '../plugins/games/condition';
+
+test('the ratings of a copy are kept for its kind only, in a fixed order, absent as 0', () => {
+  assert.equal(cleanCondition({ box: 2, game: '4', manual: 0 }, 'game'), 'game=4,box=2,manual=0');
+  assert.equal(cleanCondition({ game: 4, controllers: 3 }, 'game'), 'game=4');
+  assert.equal(cleanCondition('{"console":5,"cables":""}', 'console'), 'console=5');
+  assert.equal(cleanCondition({ state: 3 }, 'accessory'), 'state=3');
+  assert.equal(cleanCondition({ game: 2 }, undefined), 'game=2');
+});
+
+test('anything that is not a rating is dropped, never an error', () => {
+  assert.equal(cleanCondition('not json', 'game'), '');
+  assert.equal(cleanCondition({ game: 9, box: -1, manual: 2.5 }, 'game'), '');
+  assert.equal(cleanCondition(null, 'game'), '');
+  assert.equal(cleanCondition(['game', 3], 'game'), '');
+});
+
+test('a stored condition is read back, bad pairs skipped', () => {
+  assert.deepEqual(parseCondition('game=4,box=x,manual=0'), { game: 4, manual: 0 });
+  assert.deepEqual(parseCondition(undefined), {});
+});
+
+test('the icons of a card: rated elements only, in order, toned by their rating', () => {
+  const icons = conditionIcons({ item_kind: 'game', condition: 'manual=0,game=5,box=2' });
+  assert.deepEqual(icons.map(i => [i.key, i.value, i.tone]), [['game', 5, 'good'], ['box', 2, 'bad'], ['manual', 0, 'absent']]);
+  assert.equal(conditionIcons({ condition: 'game=3' })[0]!.tone, 'mid');
+  assert.deepEqual(conditionIcons({ condition: '' }), []);
+  assert.deepEqual(conditionIcons({ item_kind: 'console', condition: 'game=3' }), []);
+});
