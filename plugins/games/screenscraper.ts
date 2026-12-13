@@ -243,10 +243,28 @@ export async function fetchScreenScraperMedia(
   media: string,
   maxWidth: number
 ): Promise<{ buffer: Buffer; contentType: string } | null> {
-  const response = await call('mediaJeu.php', {
-    systemeid: systemId,
-    jeuid: gameId,
-    media,
+  return fetchMedia('mediaJeu.php', { systemeid: systemId, jeuid: gameId, media }, maxWidth);
+}
+
+/**
+ * One image of a system rather than of a game (its console in a box, `BoitierConsole3D`),
+ * or null when ScreenScraper has none.
+ */
+export async function fetchScreenScraperSystemMedia(
+  systemId: string,
+  media: string,
+  maxWidth: number
+): Promise<{ buffer: Buffer; contentType: string } | null> {
+  return fetchMedia('mediaSysteme.php', { systemeid: systemId, media }, maxWidth);
+}
+
+async function fetchMedia(
+  endpoint: string,
+  params: Record<string, string>,
+  maxWidth: number
+): Promise<{ buffer: Buffer; contentType: string } | null> {
+  const response = await call(endpoint, {
+    ...params,
     maxwidth: String(maxWidth),
     outputformat: 'jpg'
   }, MEDIA_TIMEOUT_MS);
@@ -280,6 +298,8 @@ export interface ScreenScraperSystem {
   // most official down: ScreenScraper's own names, the front-ends' display names, the
   // common names, then the front-ends' folder names.
   names: string[][];
+  // The media names (`BoitierConsole3D(eu)`) of the console in its box, one per region.
+  consoleBoxes?: string[];
 }
 
 const SYSTEMS_TTL_MS = 24 * 60 * 60 * 1000;
@@ -314,6 +334,9 @@ export function parseSystems(list: unknown): ScreenScraperSystem[] {
       id,
       nameEu,
       nameUs,
+      consoleBoxes: (Array.isArray(entry?.medias) ? entry.medias : [])
+        .filter((m: any) => m && m.type === 'BoitierConsole3D')
+        .map((m: any) => (m.region ? `${m.type}(${m.region})` : m.type)),
       names: [
         [...nameList(names.nom_eu), ...nameList(names.nom_us), ...nameList(names.nom_jp)],
         [...nameList(names.nom_launchbox), ...nameList(names.nom_hyperspin)],
@@ -585,4 +608,62 @@ export async function screenScraperSystemsRoute(req: any, res: any): Promise<voi
   // Changes once a day at most, and only empty after a failure worth retrying soon.
   res.set('Cache-Control', systems.length > 0 ? 'private, max-age=3600' : 'no-store');
   res.json(systems);
+}
+
+// ---------------------------------------------------------------------------------------
+// What the 3D boxes (box3dFetch.ts) ask for, outside of a search for an item to add.
+
+/** True when today's quota is known to be spent: nothing more should be asked today. */
+export function isScreenScraperQuotaSpent(): boolean {
+  return quotaSpent();
+}
+
+/** The system a platform name designates, '' when none does. */
+export function systemIdForPlatform(platform: unknown): Promise<string> {
+  return systemIdFor(platform);
+}
+
+/** One system of the list, by id. */
+export async function screenScraperSystem(systemId: string): Promise<ScreenScraperSystem | null> {
+  return (await screenScraperSystems()).find(system => system.id === systemId) || null;
+}
+
+export interface ScreenScraperCandidate {
+  id: number;
+  title: string;
+  year?: number;
+  systemId: string;
+  // The relay route's address of the game's cover: never ScreenScraper's own.
+  thumb: string;
+}
+
+/** The games a title finds within one system, as the search on the add page finds them. */
+export async function screenScraperSearch(title: string, systemId: string, language?: string): Promise<ScreenScraperCandidate[]> {
+  if (!/^\d+$/.test(systemId)) return [];
+  const find = async (recherche: string): Promise<any[]> => {
+    const response = await requestJson('jeuRecherche.php', { recherche, systemeid: systemId });
+    return (Array.isArray(response?.jeux) ? response.jeux : []).filter((g: any) => g && g.id);
+  };
+  let games = await find(screenScraperQuery(title));
+  const shorter = games.length === 0 ? mainTitle(title) : '';
+  if (shorter) games = await find(screenScraperQuery(shorter));
+  const regions = regionPriorities(language);
+  return games.slice(0, MAX_RESULTS).map((game: any) => {
+    const formatted = formatScreenScraperGame(game, language)!;
+    const year = parseInt(formatted.year || '', 10);
+    return {
+      id: Number(game.id),
+      title: formatted.title,
+      ...(Number.isFinite(year) ? { year } : {}),
+      systemId,
+      thumb: thumbnailUrl(game, regions)
+    };
+  });
+}
+
+/** jeuInfos for one game: its names, dates and the list of its media, or null. */
+export async function screenScraperGame(gameId: number | string): Promise<any | null> {
+  if (!/^\d+$/.test(String(gameId))) return null;
+  const response = await requestJson('jeuInfos.php', { gameid: String(gameId) });
+  return response?.jeu || null;
 }

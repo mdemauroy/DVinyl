@@ -229,7 +229,14 @@ export const gamesPlugin: PluginDefinition = {
     // game nobody has timed yet, or one added before this existed.
     completionHastily: { type: 'number' },
     completionNormally: { type: 'number' },
-    completionCompletely: { type: 'number' }
+    completionCompletely: { type: 'number' },
+    // The 3D box (#272, box3d.ts): ScreenScraper's print of the whole box, how it folds,
+    // and where it came from. Written by the background lookup, never by the forms.
+    box3d_texture: { type: 'text' },
+    box3d_geometry: { type: 'text' },
+    box3d_source: { type: 'text' },
+    box3d_region: { type: 'text' },
+    screenscraper_id: { type: 'number' }
   },
 
   formats: [
