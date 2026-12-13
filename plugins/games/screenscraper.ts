@@ -618,6 +618,16 @@ export async function screenScraperSystemsRoute(req: any, res: any): Promise<voi
 // ---------------------------------------------------------------------------------------
 // What the 3D boxes (box3dFetch.ts) ask for, outside of a search for an item to add.
 
+/** True when the user's own member account is set, not only the bundled developer pair. */
+export function hasScreenScraperMember(): boolean {
+  return !!(process.env.SCREENSCRAPER_USER && process.env.SCREENSCRAPER_PASSWORD);
+}
+
+/** Today's requests as ScreenScraper last counted them; max is 0 until it has said. */
+export function screenScraperQuotaToday(): { used: number; max: number } {
+  return quota.day === quotaDay() ? { used: quota.used, max: quota.max } : { used: 0, max: 0 };
+}
+
 /** True when today's quota is known to be spent: nothing more should be asked today. */
 export function isScreenScraperQuotaSpent(): boolean {
   return quotaSpent();

@@ -396,3 +396,16 @@ test('the sweep asks the store only for items it can look up, so platformless ga
   assert.equal(take({ title: 'Pad', platform: 'Sega Mega Drive', item_kind: 'accessory' }), false);
   assert.equal(take({ title: 'Done', platform: 'Sega Mega Drive', box3d_source: 'generated' }), false);
 });
+
+test('the background lookup runs only on a member account, and leaves part of its daily quota to the user', async () => {
+  const { box3dSweepMayRun } = await import('../plugins/games/box3dFetch');
+  const ready = { configured: true, member: true, spent: false, used: 0, max: 0 };
+  assert.equal(box3dSweepMayRun(ready), true);
+  // The bundled developer pair alone: every instance would scrape under one name.
+  assert.equal(box3dSweepMayRun({ ...ready, member: false }), false);
+  assert.equal(box3dSweepMayRun({ ...ready, configured: false }), false);
+  assert.equal(box3dSweepMayRun({ ...ready, spent: true }), false);
+  // 30 % of the day stays for searches and imports.
+  assert.equal(box3dSweepMayRun({ ...ready, used: 13999, max: 20000 }), true);
+  assert.equal(box3dSweepMayRun({ ...ready, used: 14000, max: 20000 }), false);
+});

@@ -6,7 +6,7 @@ import { storeItemImage } from '../../core/itemImageStorage';
 import { db } from '../../core/db';
 import { all, and, asc, blank, eq, filled, idOf, ne, notIn, or } from '../../core/db/query';
 import { isMetadataLanguage } from '../../core/metadataLanguage';
-import { isScreenScraperConfigured, isScreenScraperQuotaSpent } from './screenscraper';
+import { hasScreenScraperMember, isScreenScraperConfigured, isScreenScraperQuotaSpent, screenScraperQuotaToday } from './screenscraper';
 import { foldGeometry, formatGeometry, imageDimensions, pickMatch } from './box3d';
 
 /**
@@ -279,6 +279,28 @@ export const box3dStore: Box3dSweepDeps = {
   }
 };
 
+// The share of a day's requests the background lookup may use: the rest stays for the
+// user's own searches and imports.
+const SWEEP_QUOTA_SHARE = 0.7;
+
+/**
+ * Whether a pass may ask ScreenScraper now. Only on the user's own member account: the
+ * bundled developer pair alone would have every instance scraping under one name.
+ */
+export function box3dSweepMayRun(state: { configured: boolean; member: boolean; spent: boolean; used: number; max: number }): boolean {
+  if (!state.configured || !state.member || state.spent) return false;
+  return !(state.max > 0 && state.used >= state.max * SWEEP_QUOTA_SHARE);
+}
+
+function sweepState() {
+  return {
+    configured: isScreenScraperConfigured(),
+    member: hasScreenScraperMember(),
+    spent: isScreenScraperQuotaSpent(),
+    ...screenScraperQuotaToday()
+  };
+}
+
 let sweeping = false;
 // After an outage, the passes wait this long before asking ScreenScraper again.
 const SWEEP_PAUSE_AFTER_OUTAGE_MS = 15 * 60 * 1000;
@@ -286,7 +308,7 @@ let pausedUntil = 0;
 
 /** Runs a pass now unless one is going, the quota is spent or ScreenScraper is not set up. */
 export async function runBox3dSweep(deps: Box3dSweepDeps = box3dStore): Promise<void> {
-  if (sweeping || Date.now() < pausedUntil || !isScreenScraperConfigured() || isScreenScraperQuotaSpent()) return;
+  if (sweeping || Date.now() < pausedUntil || !box3dSweepMayRun(sweepState())) return;
   sweeping = true;
   try {
     const pass = await box3dSweepOnce(deps);
@@ -298,9 +320,9 @@ export async function runBox3dSweep(deps: Box3dSweepDeps = box3dStore): Promise<
   }
 }
 
-/** Half a minute after boot, then every minute. Never holds the process open. */
+/** Half a minute after boot, then every minute, on a member account only. Never holds the process open. */
 export function startBox3dSweep(): void {
-  if (!isScreenScraperConfigured()) return;
+  if (!isScreenScraperConfigured() || !hasScreenScraperMember()) return;
   setTimeout(() => { void runBox3dSweep(); }, SWEEP_FIRST_AFTER_MS).unref?.();
   setInterval(() => { void runBox3dSweep(); }, SWEEP_EVERY_MS).unref?.();
 }
