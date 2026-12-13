@@ -25,7 +25,7 @@ export interface ConditionIcon {
   key: string;
   value: number;
   tone: ConditionTone;
-  /** The pixel icon to draw (condition-sprite.ejs): the game is a cartridge or a disc. */
+  /** The pixel icon to draw (condition-sprite.ejs): game and box follow cartridge or disc. */
   sprite: string;
 }
 
@@ -102,6 +102,7 @@ export function conditionIcons(item: any): ConditionIcon[] {
       key,
       value: ratings[key]!,
       tone: toneOf(ratings[key]!),
-      sprite: key === 'game' ? `game_${gameMediaOf(item?.platform)}` : key
+      // A cartridge comes in a carton box, a disc in a plastic case.
+      sprite: key === 'game' || key === 'box' ? `${key}_${gameMediaOf(item?.platform)}` : key
     }));
 }

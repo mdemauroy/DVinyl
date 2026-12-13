@@ -72,10 +72,10 @@ test('a game is drawn as a cartridge or a disc, from the console it is on', asyn
     assert.equal(gameMediaOf(p), 'disc', String(p));
 });
 
-test('the icon of the game element follows the console, the others keep their own', async () => {
+test('the icons of the game and its box follow the console, the others keep their own', async () => {
   const icons = conditionIcons({ item_kind: 'game', platform: 'Nintendo 64', condition: 'game=4,box=1' });
-  assert.deepEqual(icons.map(i => i.sprite), ['game_cart', 'box']);
-  assert.equal(conditionIcons({ platform: 'PlayStation', condition: 'game=4' })[0]!.sprite, 'game_disc');
+  assert.deepEqual(icons.map(i => i.sprite), ['game_cart', 'box_cart']);
+  assert.deepEqual(conditionIcons({ platform: 'PlayStation', condition: 'game=4,box=3,manual=2' }).map(i => i.sprite), ['game_disc', 'box_disc', 'manual']);
 });
 
 test('the form follows the console with the same rule as the server', async () => {

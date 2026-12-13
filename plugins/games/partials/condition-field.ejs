@@ -2,8 +2,9 @@
   The state of each element of the copy, rated on a hit-point bar (see condition.ts). One
   row per element, only those of the kind picked in the form shown, following it as it
   changes. Tapping a segment fills the bar up to it, tapping the last filled one again
-  empties it (not rated); "Missing" marks an element the copy does not have. The game's
-  icon is a cartridge or a disc, following the platform as it is typed. Posted as
+  empties it (not rated); "Missing" marks an element the copy does not have. The game and
+  its box are drawn as a cartridge in a carton or a disc in a case, following the platform
+  as it is typed. Posted as
   `condition_json`, cleaned to the kind's elements on save.
 %>
 <%
@@ -33,9 +34,9 @@
             <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 py-1.5" data-condition-row="<%= key %>" data-kinds="<%= kindsOf[key].join(' ') %>">
                 <div class="flex items-center gap-2 flex-1 min-w-0">
                     <span class="w-7 flex justify-center">
-                        <% if (key === 'game') { %>
-                            <span data-media="cart" class="<%= isCart ? '' : 'hidden' %>"><%- include('condition-sprite', { sprite: 'game_cart', px: 2 }) %></span>
-                            <span data-media="disc" class="<%= isCart ? 'hidden' : '' %>"><%- include('condition-sprite', { sprite: 'game_disc', px: 2 }) %></span>
+                        <% if (key === 'game' || key === 'box') { %>
+                            <span data-media="cart" class="<%= isCart ? '' : 'hidden' %>"><%- include('condition-sprite', { sprite: key + '_cart', px: 2 }) %></span>
+                            <span data-media="disc" class="<%= isCart ? 'hidden' : '' %>"><%- include('condition-sprite', { sprite: key + '_disc', px: 2 }) %></span>
                         <% } else { %>
                             <%- include('condition-sprite', { sprite: key, px: 2 }) %>
                         <% } %>
