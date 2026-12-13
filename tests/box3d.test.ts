@@ -59,6 +59,7 @@ test('view model', () => {
   const tex = { box3d_source: 'texture', box3d_texture: '/uploads/items/item-x.jpg', box3d_geometry: 'width=1061,height=680,front=484,spine=96', cover_image: 'c', title: 'T' };
   assert.equal(box3dView(tex, false).mode, 'flat');
   assert.deepEqual(box3dView(tex, true), { mode: 'texture', url: '/uploads/items/item-x.jpg', geometry: { width: 1061, height: 680, front: 484, spine: 96 } });
+  assert.deepEqual(box3dView({ ...tex, box3d_thumb: '/uploads/items/item-s.jpg' }, true), { mode: 'texture', url: '/uploads/items/item-x.jpg', small: '/uploads/items/item-s.jpg', geometry: { width: 1061, height: 680, front: 484, spine: 96 } });
   assert.equal(box3dView({ ...tex, box3d_geometry: '' }, true).mode, 'generated');
   assert.deepEqual(box3dView({ box3d_source: 'render', box3d_texture: '/uploads/items/item-y.jpg' }, true), { mode: 'render', url: '/uploads/items/item-y.jpg' });
   assert.equal(box3dView({ box3d_source: 'render', cover_image: 'c', title: 'T' }, true).mode, 'generated');
@@ -124,4 +125,19 @@ test('a plugin that has nothing of its own for one item leaves that tile as it i
   const plugin = { aspectRatioClass: 'aspect-[2/3]', partialsPath: 'plugins/games/partials', gridCoverPartial: 'box3d-grid.ejs', customCover: () => null };
   const html = await ejs.renderFile(COVER_VIEW, coverLocals(plugin));
   assert.doesNotMatch(html, /data-box3d/);
+});
+
+test('a grid tile and a spine take the small copy of the print, the detail page the full one', async () => {
+  const { gamesPlugin } = await import('../plugins/games/index');
+  const plugin = {
+    aspectRatioClass: 'aspect-[2/3]',
+    partialsPath: 'plugins/games/partials',
+    gridCoverPartial: 'box3d-grid.ejs',
+    customCover: () => ({ mode: 'texture', url: '/uploads/items/item-full.jpg', small: '/uploads/items/item-small.jpg', geometry: { width: 1061, height: 680, front: 484, spine: 96 } })
+  };
+  const html = await ejs.renderFile(COVER_VIEW, coverLocals(plugin));
+  assert.match(html, /item-small\.jpg/);
+  assert.doesNotMatch(html, /item-full\.jpg/);
+  const item = { title: 'T', cover_image: 'c', box3d_source: 'texture', box3d_texture: '/uploads/items/item-full.jpg', box3d_thumb: '/uploads/items/item-small.jpg', box3d_geometry: 'width=1061,height=680,front=484,spine=96' };
+  assert.equal(gamesPlugin.spineArt!(item, {})!.url, '/uploads/items/item-small.jpg');
 });

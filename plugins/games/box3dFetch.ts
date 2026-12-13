@@ -41,15 +41,18 @@ export const screenScraperClient: Box3dClient = {
 // Wide enough to read the back of a box at full screen, small enough to stay well under
 // the upload cap as a JPEG.
 const TEXTURE_MAX_WIDTH = 1600;
+// The copy a grid tile or a spine on the furniture shows: a page holds up to 200 of them.
+const TEXTURE_SMALL_WIDTH = 480;
 const RENDER_MAX_WIDTH = 600;
 // The front and the spine are only asked for to measure them.
 const MEASURE_MAX_WIDTH = 200;
 
 /** Every field a lookup writes, so a new answer never leaves an old one's parts behind. */
-function fields(source: string, parts: { texture?: string; geometry?: string; region?: string; ssId?: number } = {}) {
+function fields(source: string, parts: { texture?: string; thumb?: string; geometry?: string; region?: string; ssId?: number } = {}) {
   return {
     box3d_source: source,
     box3d_texture: parts.texture || '',
+    box3d_thumb: parts.thumb || '',
     box3d_geometry: parts.geometry || '',
     box3d_region: parts.region || '',
     ...(parts.ssId ? { screenscraper_id: parts.ssId } : {})
@@ -78,10 +81,10 @@ function mediaChoices(medias: any[], type: string, regions: string[], prefer?: s
 async function firstImage(
   choices: { name: string; region: string }[],
   fetch: (name: string) => Promise<Image>
-): Promise<{ image: NonNullable<Image>; region: string } | null> {
+): Promise<{ image: NonNullable<Image>; name: string; region: string } | null> {
   for (const choice of choices) {
     const image = await fetch(choice.name);
-    if (image) return { image, region: choice.region };
+    if (image) return { image, name: choice.name, region: choice.region };
   }
   return null;
 }
@@ -109,7 +112,9 @@ export async function fetchBox3dFor(
     const geometry = sizes.every(Boolean) ? foldGeometry(sizes[0]!, sizes[1]!, sizes[2]!) : null;
     if (geometry) {
       const stored = await client.store(print.image.buffer);
-      return fields('texture', { texture: stored, geometry: formatGeometry(geometry), region: print.region, ssId: ssGameId });
+      const small = await client.media(systemId, gameId, print.name, TEXTURE_SMALL_WIDTH);
+      const thumb = small ? await client.store(small.buffer) : '';
+      return fields('texture', { texture: stored, thumb, geometry: formatGeometry(geometry), region: print.region, ssId: ssGameId });
     }
   }
 

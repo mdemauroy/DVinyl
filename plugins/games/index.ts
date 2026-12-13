@@ -189,7 +189,7 @@ export const gamesPlugin: PluginDefinition = {
     const view = box3dView(item, pluginSettings?.box3d !== false);
     if (view.mode === 'texture') {
       const g = view.geometry;
-      return { url: view.url, mode: 'strip' as const, x: g.width - g.front - g.spine, w: g.spine, textureW: g.width, textureH: g.height };
+      return { url: view.small || view.url, mode: 'strip' as const, x: g.width - g.front - g.spine, w: g.spine, textureW: g.width, textureH: g.height };
     }
     if (view.mode === 'flat') return null;
     const cover = String(item.cover_image || '').trim();
@@ -260,6 +260,7 @@ export const gamesPlugin: PluginDefinition = {
     // The 3D box (#272, box3d.ts): ScreenScraper's print of the whole box, how it folds,
     // and where it came from. Written by the background lookup, never by the forms.
     box3d_texture: { type: 'text', systemOnly: true },
+    box3d_thumb: { type: 'text', systemOnly: true },
     box3d_geometry: { type: 'text', systemOnly: true },
     box3d_source: { type: 'text', systemOnly: true },
     box3d_region: { type: 'text', systemOnly: true },

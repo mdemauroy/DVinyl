@@ -20,7 +20,8 @@ export interface Box3dGeometry {
 }
 
 export type Box3dView =
-  | { mode: 'texture'; url: string; geometry: Box3dGeometry }
+  // `small`: the same print, narrower, for the grids and the furniture.
+  | { mode: 'texture'; url: string; small?: string; geometry: Box3dGeometry }
   | { mode: 'render'; url: string }
   | { mode: 'generated'; url: string; title: string }
   | { mode: 'flat' };
@@ -113,7 +114,8 @@ export function box3dView(item: any, enabled: boolean): Box3dView {
   const texture = typeof item.box3d_texture === 'string' ? item.box3d_texture.trim() : '';
   if (source === 'texture' && texture) {
     const geometry = parseGeometry(item.box3d_geometry);
-    if (geometry) return { mode: 'texture', url: texture, geometry };
+    const small = typeof item.box3d_thumb === 'string' ? item.box3d_thumb.trim() : '';
+    if (geometry) return small ? { mode: 'texture', url: texture, small, geometry } : { mode: 'texture', url: texture, geometry };
   }
   if (source === 'render' && texture) return { mode: 'render', url: texture };
 

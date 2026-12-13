@@ -26,6 +26,7 @@ function fakeClient(options: {
   consoleBoxes?: string[];
 } = {}) {
   const asked: string[] = [];
+  const widths: number[] = [];
   const stored: string[] = [];
   const sizes = { ...SIZES, ...(options.sizes || {}) };
   const client: Box3dClient = {
@@ -33,8 +34,9 @@ function fakeClient(options: {
     system: async id => ({ id, nameEu: 'Megadrive', nameUs: 'Genesis', names: [[], [], [], []], consoleBoxes: options.consoleBoxes || [] }),
     search: async () => (options.results ?? [{ id: 42, title: 'Streets of Rage', year: 1991 }]).map(r => ({ ...r, systemId: '1', thumb: '' })),
     game: async id => ({ id, systeme: { id: '1' }, medias: options.medias ?? [] }),
-    media: async (_s, _g, media) => {
+    media: async (_s, _g, media, width) => {
       asked.push(media);
+      widths.push(width);
       if (options.failOn && media.startsWith(options.failOn)) {
         const error: any = new Error('ScreenScraper daily quota exceeded');
         error.status = 430;
@@ -51,24 +53,27 @@ function fakeClient(options: {
       return path;
     }
   };
-  return { client, asked, stored };
+  return { client, asked, stored, widths };
 }
 
 const every = (type: string) => ['us', 'eu', 'jp'].map(region => ({ type, region }));
 const SOR = { title: 'Streets of Rage', platform: 'Sega Mega Drive/Genesis', year: '1991', item_kind: 'game' };
 
 test('a print that folds is stored with its geometry, in the reader\'s region', async () => {
-  const { client, asked, stored } = fakeClient({ medias: [...every('box-texture'), ...every('box-2D'), ...every('box-2D-side'), ...every('box-3D')] });
+  const { client, asked, stored, widths } = fakeClient({ medias: [...every('box-texture'), ...every('box-2D'), ...every('box-2D-side'), ...every('box-3D')] });
   const result = await fetchBox3d(SOR, 'fr', client);
   assert.deepEqual(result, {
     box3d_source: 'texture',
     box3d_texture: stored[0],
+    box3d_thumb: stored[1],
     box3d_geometry: 'width=1061,height=680,front=484,spine=95',
     box3d_region: 'eu',
     screenscraper_id: 42
   });
-  assert.deepEqual(asked, ['box-texture(eu)', 'box-2D(eu)', 'box-2D-side(eu)']);
-  assert.equal(stored.length, 1);
+  // The same print again, small, for the grids and the furniture.
+  assert.deepEqual(asked, ['box-texture(eu)', 'box-2D(eu)', 'box-2D-side(eu)', 'box-texture(eu)']);
+  assert.equal(widths[3], 480);
+  assert.equal(stored.length, 2);
 });
 
 test('a region listed but without its picture gives way to the next one', async () => {
@@ -101,7 +106,7 @@ test('a print that does not fold falls back to the ready-made render', async () 
 
 test('no match: generated, nothing stored', async () => {
   const { client, stored } = fakeClient({ results: [{ id: 9, title: 'Columns', year: 1990 }] });
-  assert.deepEqual(await fetchBox3d(SOR, 'fr', client), { box3d_source: 'generated', box3d_texture: '', box3d_geometry: '', box3d_region: '' });
+  assert.deepEqual(await fetchBox3d(SOR, 'fr', client), { box3d_source: 'generated', box3d_texture: '', box3d_thumb: '', box3d_geometry: '', box3d_region: '' });
   assert.equal(stored.length, 0);
 });
 
@@ -122,6 +127,11 @@ test('a refusal from ScreenScraper is thrown to the caller, nothing stored', asy
   const { client, stored } = fakeClient({ medias: [...every('box-texture'), ...every('box-2D'), ...every('box-2D-side')], failOn: 'box-2D' });
   await assert.rejects(fetchBox3d(SOR, 'fr', client), (err: any) => err.status === 430);
   assert.equal(stored.length, 0);
+});
+
+test('the small copy of the print counts among an item\'s managed images too', () => {
+  const thumb = '/uploads/items/item-11111111-1111-4111-8111-111111111111.jpg';
+  assert.deepEqual(managedItemImagesFrom({ box3d_thumb: thumb }), [thumb]);
 });
 
 test('the 3D print counts among an item\'s managed images', () => {
@@ -285,13 +295,13 @@ function call(handler: any, params: { id: string; body?: any; collection?: strin
   return Promise.resolve(handler(req, res)).then(() => ({ status, body }));
 }
 
-const OWNED = { _id: 'g1', collection: 'c1', title: 'Streets of Rage', platform: 'Sega Mega Drive', box3d_source: 'texture', box3d_texture: '/uploads/items/item-old.jpg' };
+const OWNED = { _id: 'g1', collection: 'c1', title: 'Streets of Rage', platform: 'Sega Mega Drive', box3d_source: 'texture', box3d_texture: '/uploads/items/item-old.jpg', box3d_thumb: '/uploads/items/item-old-small.jpg' };
 
 test('choosing "no 3D box" writes none and lets the old print go', async () => {
   const { deps, saved, cleaned } = routeDeps(OWNED);
   assert.deepEqual(await call(box3dChooseRoute(deps), { id: 'g1', body: { none: true } }), { status: 200, body: { success: true } });
-  assert.deepEqual(saved, [{ box3d_source: 'none', box3d_texture: '', box3d_geometry: '', box3d_region: '' }]);
-  assert.deepEqual(cleaned, [['/uploads/items/item-old.jpg']]);
+  assert.deepEqual(saved, [{ box3d_source: 'none', box3d_texture: '', box3d_thumb: '', box3d_geometry: '', box3d_region: '' }]);
+  assert.deepEqual(cleaned, [['/uploads/items/item-old.jpg', '/uploads/items/item-old-small.jpg']]);
 });
 
 test('choosing another game writes what was fetched for it', async () => {
@@ -299,7 +309,7 @@ test('choosing another game writes what was fetched for it', async () => {
   await call(box3dChooseRoute(deps), { id: 'g1', body: { game: 42 } });
   assert.equal(saved[0]!.screenscraper_id, 42);
   assert.equal(saved[0]!.box3d_texture, '/uploads/items/item-new-42.jpg');
-  assert.deepEqual(cleaned, [['/uploads/items/item-old.jpg']]);
+  assert.deepEqual(cleaned, [['/uploads/items/item-old.jpg', '/uploads/items/item-old-small.jpg']]);
 });
 
 test('"try again" hands the game back to the background lookup', async () => {

@@ -66,14 +66,14 @@ export function box3dChooseRoute(deps: Box3dRouteDeps = box3dRouteStore) {
     const item = await deps.findItem(String(req.params.id || ''), res.locals.activeCollectionId);
     if (!item) { res.status(404).json({ success: false }); return; }
     const body = req.body || {};
-    const old = typeof item.box3d_texture === 'string' ? item.box3d_texture : '';
+    const old = [item.box3d_texture, item.box3d_thumb].filter((v): v is string => typeof v === 'string' && v !== '');
 
     let fields: Record<string, any>;
     if (body.none === true || body.none === 'true') {
-      fields = { box3d_source: 'none', box3d_texture: '', box3d_geometry: '', box3d_region: '' };
+      fields = { box3d_source: 'none', box3d_texture: '', box3d_thumb: '', box3d_geometry: '', box3d_region: '' };
     } else if (body.retry === true || body.retry === 'true') {
       // The background lookup takes it again within a minute.
-      fields = { box3d_source: '', box3d_texture: '', box3d_geometry: '', box3d_region: '' };
+      fields = { box3d_source: '', box3d_texture: '', box3d_thumb: '', box3d_geometry: '', box3d_region: '' };
     } else {
       const game = Number(body.game);
       if (!Number.isInteger(game) || game <= 0) { res.status(400).json({ success: false }); return; }
@@ -87,7 +87,8 @@ export function box3dChooseRoute(deps: Box3dRouteDeps = box3dRouteStore) {
     }
 
     await deps.save(item, fields);
-    if (old && old !== fields.box3d_texture) await deps.cleanup([old]);
+    const gone = old.filter(image => image !== fields.box3d_texture && image !== fields.box3d_thumb);
+    if (gone.length) await deps.cleanup(gone);
     res.json({ success: true });
   };
 }
