@@ -1,0 +1,75 @@
+<%# The 3D box of the detail page (#272), to turn by hand. Included by core/views/detail.ejs
+    twice: on a phone as a block of its own above the swiping gallery (inside it, a sideways
+    drag would both turn the box and swipe the gallery), and on a computer over the main
+    image frame, which a thumbnail of the gallery uncovers again.
+    Params: item, cover (box3dView), layout ('phone' | 'desktop'). %>
+<% const interactive = cover.mode !== 'render'; %>
+<% if (layout === 'phone') { %>
+    <div class="relative h-80 mb-4" data-box3d-phone>
+        <div class="box3d-frame">
+            <%- include('box3d', { cover, mode: interactive ? 'interactive' : 'still', title: item.title }) %>
+        </div>
+    </div>
+<% } else { %>
+    <div class="absolute inset-0 z-[5] card-theme" data-cover-layer>
+        <div class="box3d-frame">
+            <%- include('box3d', { cover, mode: interactive ? 'interactive' : 'still', title: item.title }) %>
+        </div>
+    </div>
+    <button type="button" data-cover-layer-show hidden
+        class="absolute top-4 left-4 z-[6] bg-white/90 dark:bg-black/60 backdrop-blur-md text-neutral-900 dark:text-white text-xs font-bold px-3 py-1 rounded-full border border-black/5 dark:border-white/10 shadow-sm">
+        <i class="fa-solid fa-cube mr-1" aria-hidden="true"></i><%= t('box3d.show') %>
+    </button>
+    <script>
+    (() => {
+        // Drag to turn, double tap or double click back to the front, arrow keys when
+        // focused. Half a turn on arrival says the box turns, unless the reader asked
+        // their system for less motion.
+        const FRONT = 28;
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        document.querySelectorAll('.box3d[data-box3d="interactive"]').forEach(box => {
+            let angle = FRONT;
+            let from = null;
+            const body = box.querySelector('.box3d-body');
+            const set = value => { angle = value; body.style.setProperty('--ry', angle + 'deg'); };
+            box.addEventListener('pointerdown', event => {
+                from = event.clientX;
+                box.classList.add('is-turning');
+                box.setPointerCapture(event.pointerId);
+            });
+            box.addEventListener('pointermove', event => {
+                if (from === null) return;
+                set(angle + (event.clientX - from) * 0.5);
+                from = event.clientX;
+            });
+            const stop = () => { from = null; box.classList.remove('is-turning'); };
+            box.addEventListener('pointerup', stop);
+            box.addEventListener('pointercancel', stop);
+            box.addEventListener('dblclick', () => set(FRONT));
+            box.addEventListener('keydown', event => {
+                if (event.key === 'ArrowLeft') { set(angle - 15); event.preventDefault(); }
+                if (event.key === 'ArrowRight') { set(angle + 15); event.preventDefault(); }
+            });
+            if (!reduced) {
+                body.style.transition = 'none';
+                set(FRONT - 180);
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                    body.style.transition = 'transform 2.4s ease-in-out';
+                    set(FRONT);
+                    setTimeout(() => { body.style.transition = ''; }, 2500);
+                }));
+            } else {
+                set(FRONT);
+            }
+        });
+
+        // A thumbnail of the gallery shows its picture: the box steps aside until asked back.
+        const layer = document.querySelector('[data-cover-layer]');
+        const show = document.querySelector('[data-cover-layer-show]');
+        document.querySelectorAll('[data-gallery-label]').forEach(button => {
+            button.addEventListener('click', () => { layer.hidden = true; show.hidden = false; });
+        });
+        show.addEventListener('click', () => { layer.hidden = false; show.hidden = true; });
+    })();
+    </script>
+<% } %>

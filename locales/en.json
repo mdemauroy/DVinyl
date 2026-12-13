@@ -2841,6 +2841,7 @@
   "box3d": {
     "setting": "3D boxes",
     "setting_hint": "Shows games as 3D boxes: still in the grids, turnable on the detail page, with their real spine on the furniture. The pictures come from ScreenScraper.",
-    "turn_label": "Box of {{title}}, drag to turn it"
+    "turn_label": "Box of {{title}}, drag to turn it",
+    "show": "3D"
   }
 }

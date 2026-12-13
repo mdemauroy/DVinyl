@@ -181,6 +181,7 @@ export const gamesPlugin: PluginDefinition = {
     return view.mode === 'flat' ? null : view;
   },
   gridCoverPartial: 'box3d-grid.ejs',
+  detailCoverPartial: 'box3d-detail.ejs',
   settings: [
     { key: 'box3d', label: 'box3d.setting', type: 'boolean', default: true, description: 'box3d.setting_hint' }
   ],
