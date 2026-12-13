@@ -180,6 +180,17 @@ export const gamesPlugin: PluginDefinition = {
     const view = box3dView(item, pluginSettings?.box3d !== false);
     return view.mode === 'flat' ? null : view;
   },
+  // On the furniture: the real spine, cut out of the print, or one made from the cover.
+  spineArt(item: any, pluginSettings: Record<string, any>) {
+    const view = box3dView(item, pluginSettings?.box3d !== false);
+    if (view.mode === 'texture') {
+      const g = view.geometry;
+      return { url: view.url, mode: 'strip' as const, x: g.width - g.front - g.spine, w: g.spine, textureW: g.width, textureH: g.height };
+    }
+    if (view.mode === 'flat') return null;
+    const cover = String(item.cover_image || '').trim();
+    return cover && cover !== '/ressources/logo.png' ? { url: cover, mode: 'cover' as const } : null;
+  },
   gridCoverPartial: 'box3d-grid.ejs',
   detailCoverPartial: 'box3d-detail.ejs',
   settings: [

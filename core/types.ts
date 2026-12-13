@@ -5,6 +5,20 @@ import type { StoredFields } from './db/storedFields';
 // a moulded media case, a bound book or a box.
 export type SpineShape = 'sleeve' | 'jewel' | 'case' | 'book' | 'box';
 
+/**
+ * A spine's picture (PluginDefinition.spineArt). `strip`: the columns x to x + w of a
+ * picture textureW by textureH, stretched over the spine. `cover`: the left edge of the
+ * item's cover, darkened, under its title.
+ */
+export interface SpineArt {
+  url: string;
+  mode: 'strip' | 'cover';
+  x?: number;
+  w?: number;
+  textureW?: number;
+  textureH?: number;
+}
+
 export interface PluginDefinition {
   id: string;
   kind: string;
@@ -299,6 +313,9 @@ export interface PluginDefinition {
   customCover?(item: any, pluginSettings: Record<string, any>): any;
   gridCoverPartial?: string;
   detailCoverPartial?: string;
+  // A picture for the item's spine on the furniture view, instead of its tint and title:
+  // a strip cut out of a larger picture, or the cover's own edge.
+  spineArt?(item: any, pluginSettings: Record<string, any>): SpineArt | null;
 
   detailZones?: DetailZone[];
 

@@ -89,13 +89,17 @@ export function tallestFormat(plugins: PluginDefinition[]): number {
 export function measureSpines(
   items: any[],
   pluginFor: (item: any) => PluginDefinition | undefined,
-  referenceHeightMm: number
+  referenceHeightMm: number,
+  settings?: any
 ): void {
   const reference = referenceHeightMm > 0 ? referenceHeightMm : SPINE_FALLBACK.height;
 
   for (const item of items) {
-    const size = sizeForItem(item, pluginFor(item));
+    const plugin = pluginFor(item);
+    const size = sizeForItem(item, plugin);
+    const art = plugin?.spineArt?.(item, settings?.pluginSettings?.[plugin.id] || {}) || null;
     item.spine = {
+      ...(art ? { art } : {}),
       width: spineWidth(size.thickness),
       shape: size.shape || 'plain',
       tone: spineTone(item.title),

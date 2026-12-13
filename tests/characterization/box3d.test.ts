@@ -43,6 +43,16 @@ describe('3D boxes of the games', { skip: !backend }, () => {
     assert.match(page, /id="galleryStrip"/);
   });
 
+  it('stands on the furniture on a spine made from its cover', async () => {
+    // The view draws nothing before a first piece of furniture exists; the game stands in its reserve.
+    assert.equal((await admin.postJson('/shelf/furniture', { name: 'Billy', layout: 'rows' })).status < 300, true);
+    const page = (await admin.get('/collection?type=games&view=shelf')).text;
+    assert.match(page, /data-art="cover"/);
+    // The quotes come HTML-escaped inside the style attribute.
+    assert.match(page, /--art: url\(&#39;https:\/\/example\.test\/sor\.jpg&#39;\)/);
+    assert.match(page, /class="shelf-art"/);
+  });
+
   it('a digital game keeps its flat cover', async () => {
     await saveItem(admin, 'games', {
       title: 'Sonic Mania', developer: 'Sega', platform: 'PC', format: 'digital',
@@ -55,6 +65,7 @@ describe('3D boxes of the games', { skip: !backend }, () => {
   it('turned off, every page is as it was', async () => {
     assert.equal((await modules(false)).status, 302);
     assert.doesNotMatch((await admin.get('/collection?type=games')).text, /data-box3d/);
+    assert.doesNotMatch((await admin.get('/collection?type=games&view=shelf')).text, /class="shelf-art"/);
     const page = (await admin.get(`/game/${gameId}`)).text;
     assert.doesNotMatch(page, /data-box3d/);
     assert.match(page, /id="mainImage"/);
