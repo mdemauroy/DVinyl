@@ -370,3 +370,19 @@ test('a backup carries the 3D print to its new name on restore', async () => {
     await fsp.rm(dir, { recursive: true, force: true });
   }
 });
+
+test('the sweep asks the store only for items it can look up, so platformless games never block the queue', async () => {
+  const { box3dPendingFilter } = await import('../plugins/games/box3dFetch');
+  const { matches } = await import('../core/db/match');
+  const filter = box3dPendingFilter(['c2']);
+  const take = (doc: Record<string, any>) => matches({ kind: 'Game', collection: 'c1', ...doc }, filter);
+  assert.equal(take({ title: 'Wished', platform: '' }), false);
+  assert.equal(take({ title: 'Wished' }), false);
+  assert.equal(take({ title: '', item_kind: 'console' }), false);
+  assert.equal(take({ title: 'Streets of Rage', platform: 'Sega Mega Drive' }), true);
+  assert.equal(take({ title: 'Sega Mega Drive', item_kind: 'console' }), true);
+  assert.equal(take({ title: 'Streets of Rage', platform: 'Sega Mega Drive', collection: 'c2' }), false);
+  assert.equal(take({ title: 'Streets of Rage', platform: 'Sega Mega Drive', format: 'digital' }), false);
+  assert.equal(take({ title: 'Pad', platform: 'Sega Mega Drive', item_kind: 'accessory' }), false);
+  assert.equal(take({ title: 'Done', platform: 'Sega Mega Drive', box3d_source: 'generated' }), false);
+});

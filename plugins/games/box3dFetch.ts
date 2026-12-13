@@ -4,7 +4,7 @@ import {
 } from './screenscraper';
 import { storeItemImage } from '../../core/itemImageStorage';
 import { db } from '../../core/db';
-import { all, and, asc, blank, eq, idOf, ne, notIn } from '../../core/db/query';
+import { all, and, asc, blank, eq, filled, idOf, ne, notIn, or } from '../../core/db/query';
 import { isMetadataLanguage } from '../../core/metadataLanguage';
 import { isScreenScraperConfigured, isScreenScraperQuotaSpent } from './screenscraper';
 import { foldGeometry, formatGeometry, imageDimensions, pickMatch } from './box3d';
@@ -239,22 +239,29 @@ function failureKey(item: any): string {
   return String(item?._id ?? item?.title ?? '');
 }
 
+/**
+ * The items a pass asks the store for: the candidates (isBox3dCandidate), as far as a
+ * query can tell. A wish with no platform yet is left out here, not after the query:
+ * otherwise enough of them, oldest first, would fill every batch and stall the rest.
+ */
+export function box3dPendingFilter(excludeCollections: any[]) {
+  return and(
+    eq('kind', 'Game'),
+    blank('box3d_source'),
+    ne('format', 'digital'),
+    filled('title'),
+    or(eq('item_kind', 'console'), and(ne('item_kind', 'accessory'), filled('platform'))),
+    excludeCollections.length ? notIn('collection', excludeCollections.map(idOf)) : null
+  );
+}
+
 /** The store behind a pass, for the scheduler. */
 export const box3dStore: Box3dSweepDeps = {
   disabledCollections: async () => {
     const every = await db.settings.find(all(), { fields: ['collection', 'pluginSettings'] });
     return (every as any[]).filter(s => s.collection && s.pluginSettings?.games?.box3d === false).map(s => s.collection);
   },
-  pending: (limit, excludeCollections) => db.items.find(
-    and(
-      eq('kind', 'Game'),
-      blank('box3d_source'),
-      ne('format', 'digital'),
-      ne('item_kind', 'accessory'),
-      excludeCollections.length ? notIn('collection', excludeCollections.map(idOf)) : null
-    ),
-    { sort: [asc('added_at')], limit }
-  ),
+  pending: (limit, excludeCollections) => db.items.find(box3dPendingFilter(excludeCollections), { sort: [asc('added_at')], limit }),
   languageOf: async item => {
     const settings: any = item.collection ? await db.settings.findOne(eq('collection', idOf(item.collection)), { fields: ['metadataLanguage'] }) : null;
     if (isMetadataLanguage(settings?.metadataLanguage)) return settings.metadataLanguage;
