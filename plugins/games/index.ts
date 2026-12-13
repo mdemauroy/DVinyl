@@ -11,6 +11,7 @@ import { igdbRequest } from './igdbHelper';
 import { db } from '../../core/db';
 import { and, ci, eq, idOf, missing, ne, or, textOrUnset, Filter } from '../../core/db/query';
 import { withRegion } from '../../core/metadataLanguage';
+import { cleanCondition } from './condition';
 
 const igdbProvider = new IGDBProvider();
 
@@ -231,7 +232,9 @@ export const gamesPlugin: PluginDefinition = {
     // game nobody has timed yet, or one added before this existed.
     completionHastily: { type: 'number' },
     completionNormally: { type: 'number' },
-    completionCompletely: { type: 'number' }
+    completionCompletely: { type: 'number' },
+    // The state of each element of this copy (see condition.ts), '' when never rated.
+    condition: { type: 'text', default: '' }
   },
 
   formats: [
@@ -356,6 +359,15 @@ export const gamesPlugin: PluginDefinition = {
       group: 'metadata'
     },
     {
+      // Stars for each element of the copy, the rows following the kind picked above.
+      name: 'condition',
+      label: 'game_condition.title',
+      type: 'custom',
+      partial: 'condition-field.ejs',
+      showIn: ['edit', 'confirm', 'manual'],
+      group: 'metadata'
+    },
+    {
       name: 'quantity',
       label: 'confirm_game.field_quantity',
       type: 'number',
@@ -462,7 +474,8 @@ export const gamesPlugin: PluginDefinition = {
       user_rating: obj.user_rating || 0,
       location: obj.location || '',
       genre: obj.genre || '',
-      quantity: obj.quantity || 1
+      quantity: obj.quantity || 1,
+      condition: obj.condition || ''
     };
   },
 
@@ -476,8 +489,12 @@ export const gamesPlugin: PluginDefinition = {
     // A different-region edition (PAL/NTSC, etc.) or a different (non-empty) barcode is a
     // distinct copy, not a duplicate: it gets its own entry instead of bumping the first one's
     // quantity. An item with no region/barcode yet still matches (and gets those backfilled).
+    // So is a copy in a different state: replacing a worn box is about one copy. Unrated
+    // on both sides matches, as it always did.
     const variant = and(
       textOrUnset('region', matchRegion),
+      // The save asks with the form as posted, where the stars come as `condition_json`.
+      textOrUnset('condition', cleanCondition(data.condition ?? data.condition_json, data.item_kind)),
       matchBarcode ? or(missing('barcode'), eq('barcode', ''), eq('barcode', matchBarcode)) : null
     );
     const owned = and(
@@ -561,6 +578,8 @@ export const gamesPlugin: PluginDefinition = {
   // filter menu, and the filter, which trims what it is asked, never finds it.
   normalizeForSave(data: Record<string, any>): void {
     if (typeof data.platform === 'string') data.platform = cleanPlatform(data.platform) || 'other';
+    // The condition form posts what was tapped; what is stored is the kind's elements only.
+    if (data.condition !== undefined) data.condition = cleanCondition(data.condition, data.item_kind);
   },
 
   // The same for the games saved before, typed in, imported or restored.

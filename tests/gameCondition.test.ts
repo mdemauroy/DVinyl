@@ -8,6 +8,8 @@ test('the ratings of a copy are kept for its kind only, in a fixed order, absent
   assert.equal(cleanCondition('{"console":5,"cables":""}', 'console'), 'console=5');
   assert.equal(cleanCondition({ state: 3 }, 'accessory'), 'state=3');
   assert.equal(cleanCondition({ game: 2 }, undefined), 'game=2');
+  // Already stored, or cleaned once: read again the same way.
+  assert.equal(cleanCondition('manual=0,game=4,cables=2', 'game'), 'game=4,manual=0');
 });
 
 test('anything that is not a rating is dropped, never an error', () => {
@@ -28,4 +30,31 @@ test('the icons of a card: rated elements only, in order, toned by their rating'
   assert.equal(conditionIcons({ condition: 'game=3' })[0]!.tone, 'mid');
   assert.deepEqual(conditionIcons({ condition: '' }), []);
   assert.deepEqual(conditionIcons({ item_kind: 'console', condition: 'game=3' }), []);
+});
+
+test('a save keeps the ratings of the kind saved, and leaves alone a form that did not post any', async () => {
+  const { default: gamesPlugin } = await import('../plugins/games/index');
+  const posted: Record<string, any> = { item_kind: 'console', condition: { console: 4, box: 2 } };
+  gamesPlugin.normalizeForSave!(posted);
+  assert.equal(posted.condition, 'console=4');
+  const untouched: Record<string, any> = { item_kind: 'game' };
+  gamesPlugin.normalizeForSave!(untouched);
+  assert.equal('condition' in untouched, false);
+});
+
+test('the ratings of a copy, as stored or as posted, are part of what makes it a duplicate', async () => {
+  const { default: gamesPlugin } = await import('../plugins/games/index');
+  const { db } = await import('../core/db');
+  const seen: any[] = [];
+  const original = db.items.findOne;
+  (db.items as any).findOne = async (filter: any) => { seen.push(JSON.stringify(filter)); return null; };
+  try {
+    await gamesPlugin.findDuplicate!('000000000000000000000001', { title: 'Ico', item_kind: 'game', condition_json: '{"box":2}' });
+    await gamesPlugin.findDuplicate!('000000000000000000000001', { title: 'Ico', item_kind: 'game' });
+  } finally {
+    (db.items as any).findOne = original;
+  }
+  assert.match(seen[0]!, /box=2/);
+  assert.doesNotMatch(seen[1]!, /box=/);
+  assert.match(seen[1]!, /condition/);
 });
