@@ -1,6 +1,6 @@
 /**
  * The state of each element of one copy: a game's disc or cartridge, box and manual, a
- * console's unit, cables, controllers and accessories. Kept to spot the weak part of a copy
+ * console's unit, cables, controllers and accessories, and the original carton of either. Kept to spot the weak part of a copy
  * and replace it later with a better one found elsewhere, until the copy is complete and in
  * good shape.
  *
@@ -10,10 +10,11 @@
  * Two copies rated differently are two entries; the duplicate check compares the string.
  */
 
+// `packaging` is the original shipping carton, which any kind of item may have come in.
 export const CONDITION_ELEMENTS = {
-  game: ['game', 'box', 'manual'],
-  console: ['console', 'cables', 'controllers', 'accessories'],
-  accessory: ['state']
+  game: ['game', 'box', 'manual', 'packaging'],
+  console: ['console', 'cables', 'controllers', 'accessories', 'packaging'],
+  accessory: ['state', 'packaging']
 } as const;
 
 type Kind = keyof typeof CONDITION_ELEMENTS;
@@ -57,7 +58,12 @@ export function parseCondition(text: unknown): Record<string, number> {
 export function cleanCondition(raw: unknown, itemKind: unknown): string {
   let posted: unknown = raw;
   if (typeof posted === 'string') {
-    try { posted = JSON.parse(posted); } catch { return ''; }
+    // A form posts JSON; a condition already stored or cleaned is read as such.
+    if (posted.trim().startsWith('{')) {
+      try { posted = JSON.parse(posted); } catch { return ''; }
+    } else {
+      posted = parseCondition(posted);
+    }
   }
   if (!posted || typeof posted !== 'object' || Array.isArray(posted)) return '';
   const values = posted as Record<string, unknown>;

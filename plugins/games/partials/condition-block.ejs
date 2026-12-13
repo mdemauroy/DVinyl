@@ -1,0 +1,27 @@
+<%# The item page: the state of each rated element of the copy, as stars. %>
+<% const icons = Array.isArray(item.conditionIcons) ? item.conditionIcons : []; %>
+<% if (icons.length > 0) { %>
+    <%
+        const iconOf = { game: 'fa-compact-disc', box: 'fa-box', manual: 'fa-book', packaging: 'fa-box-archive',
+            console: 'fa-hard-drive', cables: 'fa-plug', controllers: 'fa-gamepad', accessories: 'fa-puzzle-piece', state: 'fa-star-half-stroke' };
+        const toneOf = { bad: 'text-red-500', mid: 'text-amber-500', good: 'text-emerald-500', absent: 'opacity-40' };
+    %>
+    <div class="w-full mt-4 card-theme p-4 rounded-xl shadow-sm">
+        <span class="block text-[10px] uppercase font-bold opacity-50 mb-3"><%= t('game_condition.title') %></span>
+        <ul class="space-y-2">
+            <% icons.forEach(i => { %>
+                <li class="flex items-center gap-3 text-sm">
+                    <i class="fa-solid <%= iconOf[i.key] %> w-4 text-center opacity-60"></i>
+                    <span class="flex-1 truncate"><%= t('game_condition.' + i.key) %></span>
+                    <% if (i.value === 0) { %>
+                        <span class="text-xs font-bold opacity-50"><%= t('game_condition.absent') %></span>
+                    <% } else { %>
+                        <span class="flex gap-0.5 text-xs <%= toneOf[i.tone] %>" aria-label="<%= i.value %>/5">
+                            <% for (let n = 1; n <= 5; n++) { %><i class="<%= n <= i.value ? 'fa-solid' : 'fa-regular opacity-40' %> fa-star"></i><% } %>
+                        </span>
+                    <% } %>
+                </li>
+            <% }) %>
+        </ul>
+    </div>
+<% } %>

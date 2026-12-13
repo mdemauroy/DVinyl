@@ -2857,5 +2857,20 @@
     "invalid_message": "This invite link is invalid, has already been used or has expired. Ask the collection admin for a new one.",
     "err_missing": "Fill in every field.",
     "err_mismatch": "The two passwords do not match."
+  },
+  "game_condition": {
+    "title": "Condition of this copy",
+    "hint": "Tap the stars to rate each element, “Missing” if it is not there. Tap the chosen star again to clear it.",
+    "absent": "Missing",
+    "unrated": "Not rated",
+    "game": "Game",
+    "box": "Box",
+    "manual": "Manual",
+    "packaging": "Original carton",
+    "console": "Console",
+    "cables": "Cables (video, power)",
+    "controllers": "Controllers",
+    "accessories": "Accessories",
+    "state": "Condition"
   }
 }

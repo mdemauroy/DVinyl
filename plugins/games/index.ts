@@ -11,7 +11,7 @@ import { igdbRequest } from './igdbHelper';
 import { db } from '../../core/db';
 import { and, ci, eq, idOf, missing, ne, or, textOrUnset, Filter } from '../../core/db/query';
 import { withRegion } from '../../core/metadataLanguage';
-import { cleanCondition } from './condition';
+import { cleanCondition, conditionIcons } from './condition';
 
 const igdbProvider = new IGDBProvider();
 
@@ -177,10 +177,15 @@ export const gamesPlugin: PluginDefinition = {
   },
   importers: gamesImporters,
   partialsPath: 'plugins/games/partials',
+  // The state of each element of the copy, as a row of coloured icons.
+  cardPartial: 'condition-card.ejs',
+  // A copy is another physical copy: the state of the one it was made from is not its own.
+  copyDropFields: ['condition', 'conditionIcons'],
   detailZones: [
     { id: 'badge', partial: 'game-status.ejs' },
     { id: 'sidebar', partial: 'status-blocks.ejs' },
-    { id: 'sidebar', partial: 'completion-times.ejs' }
+    { id: 'sidebar', partial: 'completion-times.ejs' },
+    { id: 'sidebar', partial: 'condition-block.ejs' }
   ],
 
   fastAddOptions: [
@@ -475,7 +480,8 @@ export const gamesPlugin: PluginDefinition = {
       location: obj.location || '',
       genre: obj.genre || '',
       quantity: obj.quantity || 1,
-      condition: obj.condition || ''
+      condition: obj.condition || '',
+      conditionIcons: conditionIcons(obj)
     };
   },
 

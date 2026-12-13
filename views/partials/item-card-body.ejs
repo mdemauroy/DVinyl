@@ -82,4 +82,8 @@
             <% }) %>
         </div>
     <% } %>
+    <%# Whatever the plugin draws under its lines (see PluginDefinition.cardPartial). %>
+    <% if (plugin && plugin.partialsPath && plugin.cardPartial) { %>
+        <%- include('../../' + plugin.partialsPath + '/' + plugin.cardPartial, { item }) %>
+    <% } %>
 </div>

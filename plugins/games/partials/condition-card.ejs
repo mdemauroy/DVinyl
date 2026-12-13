@@ -1,0 +1,19 @@
+<%# The state of each rated element of the copy, one small icon each: its rating in red,
+    amber or green, or crossed out when the element is missing. Nothing when unrated. %>
+<% const icons = Array.isArray(item.conditionIcons) ? item.conditionIcons : []; %>
+<% if (icons.length > 0) { %>
+    <%
+        const iconOf = { game: 'fa-compact-disc', box: 'fa-box', manual: 'fa-book', packaging: 'fa-box-archive',
+            console: 'fa-hard-drive', cables: 'fa-plug', controllers: 'fa-gamepad', accessories: 'fa-puzzle-piece', state: 'fa-star-half-stroke' };
+        const toneOf = { bad: 'text-red-500', mid: 'text-amber-500', good: 'text-emerald-500', absent: 'opacity-40' };
+        const describe = i => t('game_condition.' + i.key) + ' : ' + (i.value === 0 ? t('game_condition.absent') : i.value + '/5');
+    %>
+    <div class="flex items-center gap-2 mt-1 text-[10px] md:text-[11px] font-bold leading-none"
+        title="<%= icons.map(describe).join(' · ') %>" aria-label="<%= icons.map(describe).join(', ') %>">
+        <% icons.forEach(i => { %>
+            <span class="inline-flex items-center gap-0.5 <%= toneOf[i.tone] %>">
+                <i class="fa-solid <%= iconOf[i.key] %>"></i><% if (i.value === 0) { %><i class="fa-solid fa-xmark text-[8px]"></i><% } else { %><%= i.value %><% } %>
+            </span>
+        <% }) %>
+    </div>
+<% } %>

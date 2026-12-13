@@ -2857,5 +2857,20 @@
     "invalid_message": "Ce lien d'invitation est invalide, a déjà servi ou a expiré. Demande-en un nouveau à l'admin de la collection.",
     "err_missing": "Remplis tous les champs.",
     "err_mismatch": "Les deux mots de passe ne correspondent pas."
+  },
+  "game_condition": {
+    "title": "État de l'exemplaire",
+    "hint": "Touchez les étoiles pour noter chaque élément, « Absent » s'il manque. Touchez à nouveau l'étoile choisie pour effacer la note.",
+    "absent": "Absent",
+    "unrated": "Non noté",
+    "game": "Jeu",
+    "box": "Boîte",
+    "manual": "Notice",
+    "packaging": "Carton d'origine",
+    "console": "Console",
+    "cables": "Connectique (vidéo, alim.)",
+    "controllers": "Manettes",
+    "accessories": "Accessoires",
+    "state": "État"
   }
 }

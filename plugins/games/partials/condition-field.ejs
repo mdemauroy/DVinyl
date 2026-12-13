@@ -1,0 +1,97 @@
+<%#
+  The state of each element of the copy, rated with stars (see condition.ts). One row per
+  element, only those of the kind picked in the form shown, following it as it changes.
+  Tapping a star rates, tapping the same star again clears; "Missing" marks an element the
+  copy does not have. Posted as `condition_json`, cleaned to the kind's elements on save.
+%>
+<%
+    const kindsOf = {
+        game: ['game'], box: ['game'], manual: ['game'],
+        console: ['console'], cables: ['console'], controllers: ['console'], accessories: ['console'],
+        state: ['accessory'],
+        packaging: ['game', 'console', 'accessory']
+    };
+    const iconOf = { game: 'fa-compact-disc', box: 'fa-box', manual: 'fa-book', packaging: 'fa-box-archive',
+        console: 'fa-hard-drive', cables: 'fa-plug', controllers: 'fa-gamepad', accessories: 'fa-puzzle-piece', state: 'fa-star-half-stroke' };
+    const stored = {};
+    String(item.condition || '').split(',').forEach(pair => {
+        const [key, raw] = pair.split('=');
+        const n = Number(raw);
+        if (key && kindsOf[key] && Number.isInteger(n) && n >= 0 && n <= 5) stored[key] = n;
+    });
+%>
+<div class="mt-6" data-condition-field>
+    <label class="block mb-1 text-sm font-bold uppercase tracking-widest opacity-60"><%= t('game_condition.title') %></label>
+    <p class="text-xs opacity-50 mb-3"><%= t('game_condition.hint') %></p>
+    <input type="hidden" name="condition_json" value="<%= JSON.stringify(stored) %>">
+    <div class="space-y-1">
+        <% Object.keys(kindsOf).forEach(key => { %>
+            <div class="flex items-center gap-2 py-1" data-condition-row="<%= key %>" data-kinds="<%= kindsOf[key].join(' ') %>">
+                <i class="fa-solid <%= iconOf[key] %> w-5 text-center opacity-60"></i>
+                <span class="flex-1 min-w-0 text-sm font-bold truncate"><%= t('game_condition.' + key) %></span>
+                <div class="flex items-center" role="group" aria-label="<%= t('game_condition.' + key) %>">
+                    <% for (let n = 1; n <= 5; n++) { %>
+                        <button type="button" data-star="<%= n %>" aria-label="<%= n %>/5"
+                            class="w-8 h-8 md:w-7 md:h-7 flex items-center justify-center text-lg md:text-base transition-transform active:scale-90">
+                            <i class="fa-star"></i>
+                        </button>
+                    <% } %>
+                </div>
+                <button type="button" data-absent
+                    class="ml-1 px-2 py-1 rounded-lg text-[11px] font-bold border border-black/10 dark:border-white/15 transition-colors">
+                    <%= t('game_condition.absent') %>
+                </button>
+            </div>
+        <% }) %>
+    </div>
+</div>
+<script>
+    (function () {
+        const box = document.currentScript.previousElementSibling;
+        const form = box.closest('form');
+        const output = box.querySelector('input[name="condition_json"]');
+        let values = {};
+        try { values = JSON.parse(output.value) || {}; } catch (e) { values = {}; }
+        const tones = ['', 'text-red-500', 'text-red-500', 'text-amber-500', 'text-emerald-500', 'text-emerald-500'];
+
+        function kind() {
+            const picker = form && form.querySelector('[name="item_kind"]:checked, select[name="item_kind"], input[name="item_kind"]');
+            const value = picker ? picker.value : '';
+            return ['game', 'console', 'accessory'].includes(value) ? value : 'game';
+        }
+
+        function draw() {
+            const current = kind();
+            box.querySelectorAll('[data-condition-row]').forEach(row => {
+                const key = row.dataset.conditionRow;
+                row.classList.toggle('hidden', !row.dataset.kinds.split(' ').includes(current));
+                const value = values[key];
+                const absent = value === 0;
+                row.querySelectorAll('[data-star]').forEach(star => {
+                    const on = typeof value === 'number' && value > 0 && Number(star.dataset.star) <= value;
+                    star.firstElementChild.className = (on ? 'fa-solid ' + tones[value] : 'fa-regular opacity-30') + ' fa-star';
+                    star.setAttribute('aria-pressed', on && Number(star.dataset.star) === value ? 'true' : 'false');
+                });
+                const missing = row.querySelector('[data-absent]');
+                missing.classList.toggle('bg-gray-500', absent);
+                missing.classList.toggle('text-white', absent);
+                missing.classList.toggle('opacity-50', !absent);
+                missing.setAttribute('aria-pressed', absent ? 'true' : 'false');
+            });
+            output.value = JSON.stringify(values);
+        }
+
+        box.addEventListener('click', event => {
+            const row = event.target.closest('[data-condition-row]');
+            if (!row) return;
+            const key = row.dataset.conditionRow;
+            const star = event.target.closest('[data-star]');
+            const chosen = star ? Number(star.dataset.star) : (event.target.closest('[data-absent]') ? 0 : null);
+            if (chosen === null) return;
+            if (values[key] === chosen) delete values[key]; else values[key] = chosen;
+            draw();
+        });
+        if (form) form.addEventListener('change', event => { if (event.target.name === 'item_kind') draw(); });
+        draw();
+    })();
+</script>

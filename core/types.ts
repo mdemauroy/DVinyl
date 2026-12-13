@@ -299,6 +299,11 @@ export interface PluginDefinition {
 
   partialsPath?: string;
 
+  // A partial of partialsPath added at the bottom of every card of this plugin's items
+  // (collection, wishlist, home), given { item }. For what the card lines cannot say in
+  // words, such as a row of icons. Optional.
+  cardPartial?: string;
+
   detailZones?: DetailZone[];
 
   // Fetches fresh metadata for an item and says what to write. Owns the whole step,

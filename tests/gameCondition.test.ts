@@ -7,6 +7,10 @@ test('the ratings of a copy are kept for its kind only, in a fixed order, absent
   assert.equal(cleanCondition({ game: 4, controllers: 3 }, 'game'), 'game=4');
   assert.equal(cleanCondition('{"console":5,"cables":""}', 'console'), 'console=5');
   assert.equal(cleanCondition({ state: 3 }, 'accessory'), 'state=3');
+  // The original carton, for every kind.
+  assert.equal(cleanCondition({ packaging: 0, game: 5 }, 'game'), 'game=5,packaging=0');
+  assert.equal(cleanCondition({ packaging: 3, console: 4 }, 'console'), 'console=4,packaging=3');
+  assert.equal(cleanCondition({ packaging: 1 }, 'accessory'), 'packaging=1');
   assert.equal(cleanCondition({ game: 2 }, undefined), 'game=2');
   // Already stored, or cleaned once: read again the same way.
   assert.equal(cleanCondition('manual=0,game=4,cables=2', 'game'), 'game=4,manual=0');
