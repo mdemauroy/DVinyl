@@ -36,6 +36,7 @@ import { highlightMatches } from './core/searchHighlight.js';
 import { importableFields } from './core/csvMapping.js';
 import { MAX_ITEM_IMAGES, MAX_ITEM_IMAGE_BYTES } from './core/itemImages.js';
 import { cleanupStaleItemImageUploads, ITEM_IMAGE_SWEEP_INTERVAL_MS, itemImageUrl } from './core/itemImageStorage.js';
+import { startBox3dSweep } from './plugins/games/box3dFetch.js';
 import { isCollectionInfoVisible } from './core/collectionInfo.js';
 import { resolveLayout, layoutRootFontSize, LAYOUT_OPTIONS, SIDEBAR_COOKIE } from './core/layout';
 import { resolveTheme, themeChoiceFor, normalizePalettes, PALETTE_PREFIX, INHERIT_PRESET, MAX_PALETTES, THEME_TOKENS } from './core/theme';
@@ -472,6 +473,8 @@ connectDB()
     setInterval(() => { void runBackupIfDue(); }, BACKUP_CHECK_INTERVAL_MS).unref();
     // Copies of linked images, for what came in by imports since copies were turned on.
     scheduleImageDownloads();
+    // The games' 3D boxes, looked up on ScreenScraper a few at a time (#272).
+    startBox3dSweep();
     const port = process.env.VINYL_PORT || 3099;
     server.listen(port, () => {
       console.log(`[BOOT] Server started on port ${port} (BASE_URL="${BASE_URL || '/'}", env=${process.env.PROD === 'true' ? 'production' : 'development'})`);

@@ -145,3 +145,71 @@ test('the image sweep keeps a 3D print an item still shows', async () => {
     await fs.rm(file, { force: true });
   }
 });
+
+import { box3dSweepOnce, isBox3dCandidate, Box3dSweepDeps } from '../plugins/games/box3dFetch';
+
+function sweepDeps(items: any[], fetch: (item: any) => Promise<Record<string, any>>, disabled: any[] = []) {
+  const saved: { title: string; fields: Record<string, any> }[] = [];
+  const fetched: string[] = [];
+  const asked: { limit: number; exclude: any[] }[] = [];
+  const deps: Box3dSweepDeps = {
+    disabledCollections: async () => disabled,
+    pending: async (limit, exclude) => { asked.push({ limit, exclude }); return items.filter(i => !exclude.includes(i.collection)).slice(0, limit); },
+    languageOf: async () => 'fr',
+    fetch: async item => { fetched.push(item.title); return fetch(item); },
+    save: async (item, fields) => { saved.push({ title: item.title, fields }); }
+  };
+  return { deps, saved, fetched, asked };
+}
+
+const game = (title: string, extra: Record<string, any> = {}) => ({ title, platform: 'Sega Mega Drive', format: 'physical', item_kind: 'game', collection: 'c1', ...extra });
+
+test('the sweep takes at most five physical games or consoles never looked up', async () => {
+  const items = Array.from({ length: 8 }, (_, i) => game(`G${i}`));
+  const { deps, saved, fetched } = sweepDeps(items, async () => ({ box3d_source: 'texture' }));
+  assert.deepEqual(await box3dSweepOnce(deps), { done: 5, stoppedOnQuota: false });
+  assert.deepEqual(fetched, ['G0', 'G1', 'G2', 'G3', 'G4']);
+  assert.equal(saved.length, 5);
+});
+
+test('digital games, accessories, games without a platform and ones already looked up are never fetched', async () => {
+  const items = [
+    game('Digital', { format: 'digital' }),
+    game('Pad', { item_kind: 'accessory' }),
+    game('Wished', { platform: '' }),
+    game('Done', { box3d_source: 'generated' }),
+    game('Console', { item_kind: 'console', platform: '' }),
+    game('Old game', { item_kind: undefined })
+  ];
+  const { deps, fetched } = sweepDeps(items, async () => ({ box3d_source: 'render' }));
+  await box3dSweepOnce(deps);
+  assert.deepEqual(fetched, ['Console', 'Old game']);
+  assert.equal(isBox3dCandidate(game('X', { box3d_source: '' })), true);
+});
+
+test('a spent quota stops the pass and leaves the rest untouched', async () => {
+  let calls = 0;
+  const { deps, saved } = sweepDeps([game('A'), game('B'), game('C')], async () => {
+    calls += 1;
+    if (calls === 2) { const e: any = new Error('quota'); e.status = 430; throw e; }
+    return { box3d_source: 'texture' };
+  });
+  assert.deepEqual(await box3dSweepOnce(deps), { done: 1, stoppedOnQuota: true });
+  assert.deepEqual(saved.map(s => s.title), ['A']);
+});
+
+test('any other failure marks the game generated and the pass goes on', async () => {
+  const { deps, saved } = sweepDeps([game('A'), game('B')], async item => {
+    if (item.title === 'A') throw new Error('unreadable answer');
+    return { box3d_source: 'texture' };
+  });
+  await box3dSweepOnce(deps);
+  assert.deepEqual(saved, [{ title: 'A', fields: { box3d_source: 'generated' } }, { title: 'B', fields: { box3d_source: 'texture' } }]);
+});
+
+test('collections that turned the 3D boxes off are left out of the query', async () => {
+  const { deps, fetched, asked } = sweepDeps([game('Off', { collection: 'c2' }), game('On')], async () => ({ box3d_source: 'texture' }), ['c2']);
+  await box3dSweepOnce(deps);
+  assert.deepEqual(fetched, ['On']);
+  assert.deepEqual(asked[0]!.exclude, ['c2']);
+});

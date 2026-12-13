@@ -3,6 +3,10 @@ import {
   screenScraperSearch, screenScraperSystem, systemIdForPlatform, ScreenScraperCandidate, ScreenScraperSystem
 } from './screenscraper';
 import { storeItemImage } from '../../core/itemImageStorage';
+import { db } from '../../core/db';
+import { all, and, asc, blank, eq, idOf, ne, notIn } from '../../core/db/query';
+import { isMetadataLanguage } from '../../core/metadataLanguage';
+import { isScreenScraperConfigured, isScreenScraperQuotaSpent } from './screenscraper';
 import { foldGeometry, formatGeometry, imageDimensions, pickMatch } from './box3d';
 
 /**
@@ -134,4 +138,106 @@ export async function fetchBox3d(
   const match = pickMatch(results, String(item.title), Number.isFinite(year) ? year : undefined);
   if (!match) return fields('generated');
   return fetchBox3dFor(item, match, language, client);
+}
+
+// ---------------------------------------------------------------------------------------
+// The background lookup: every game and console nobody has looked up yet, a few at a
+// time, in the order they came in. Games already in a collection when this arrived are
+// found the same way as the ones added later.
+
+const SWEEP_BATCH = 5;
+const SWEEP_EVERY_MS = 60 * 1000;
+const SWEEP_FIRST_AFTER_MS = 30 * 1000;
+
+/** True for an item the lookup should take: a physical game with a platform, or a console, never looked up. */
+export function isBox3dCandidate(item: any): boolean {
+  if (!item || String(item.box3d_source || '') !== '') return false;
+  if (String(item.format || '').toLowerCase() === 'digital') return false;
+  const kind = item.item_kind || 'game';
+  if (kind === 'console') return !!String(item.title || '').trim();
+  return kind === 'game' && !!String(item.title || '').trim() && !!String(item.platform || '').trim();
+}
+
+export interface Box3dSweepDeps {
+  /** The collections whose owner turned the 3D boxes off. */
+  disabledCollections(): Promise<any[]>;
+  /** Up to `limit` items not yet looked up, oldest first, outside those collections. */
+  pending(limit: number, excludeCollections: any[]): Promise<any[]>;
+  /** The language the item's sources are read in: its collection's choice, else its owner's. */
+  languageOf(item: any): Promise<string>;
+  fetch(item: any, language: string): Promise<Record<string, any>>;
+  save(item: any, fields: Record<string, any>): Promise<void>;
+}
+
+/** One pass. Stops at the first refusal for quota or threads, leaving the rest for later. */
+export async function box3dSweepOnce(deps: Box3dSweepDeps): Promise<{ done: number; stoppedOnQuota: boolean }> {
+  const disabled = await deps.disabledCollections();
+  const items = (await deps.pending(SWEEP_BATCH * 4, disabled)).filter(isBox3dCandidate).slice(0, SWEEP_BATCH);
+  let done = 0;
+  for (const item of items) {
+    let result: Record<string, any>;
+    try {
+      result = await deps.fetch(item, await deps.languageOf(item));
+    } catch (err: any) {
+      // Not today: the quota is spent or the threads are busy. Tried again on a later pass.
+      if (err?.status === 429 || err?.status === 430) return { done, stoppedOnQuota: true };
+      // Anything else would fail the same way every minute: the item gets the box built
+      // on its cover, and "Réessayer" on its page asks again.
+      console.error('[BOX3D] Lookup failed:', err?.message || err);
+      result = { box3d_source: 'generated' };
+    }
+    await deps.save(item, result);
+    done += 1;
+  }
+  return { done, stoppedOnQuota: false };
+}
+
+/** The store behind a pass, for the scheduler. */
+export const box3dStore: Box3dSweepDeps = {
+  disabledCollections: async () => {
+    const every = await db.settings.find(all(), { fields: ['collection', 'pluginSettings'] });
+    return (every as any[]).filter(s => s.collection && s.pluginSettings?.games?.box3d === false).map(s => s.collection);
+  },
+  pending: (limit, excludeCollections) => db.items.find(
+    and(
+      eq('kind', 'Game'),
+      blank('box3d_source'),
+      ne('format', 'digital'),
+      ne('item_kind', 'accessory'),
+      excludeCollections.length ? notIn('collection', excludeCollections.map(idOf)) : null
+    ),
+    { sort: [asc('added_at')], limit }
+  ),
+  languageOf: async item => {
+    const settings: any = item.collection ? await db.settings.findOne(eq('collection', idOf(item.collection)), { fields: ['metadataLanguage'] }) : null;
+    if (isMetadataLanguage(settings?.metadataLanguage)) return settings.metadataLanguage;
+    const owner: any = item.owner ? await db.users.findById(idOf(item.owner)) : null;
+    return typeof owner?.language === 'string' && owner.language ? owner.language : 'en';
+  },
+  fetch: (item, language) => fetchBox3d(item, language),
+  save: async (item, fields) => {
+    await db.items.updateOne(eq('_id', idOf(item._id)), { set: fields }, { kind: 'Game' } as any);
+  }
+};
+
+let sweeping = false;
+
+/** Runs a pass now unless one is going, the quota is spent or ScreenScraper is not set up. */
+export async function runBox3dSweep(deps: Box3dSweepDeps = box3dStore): Promise<void> {
+  if (sweeping || !isScreenScraperConfigured() || isScreenScraperQuotaSpent()) return;
+  sweeping = true;
+  try {
+    await box3dSweepOnce(deps);
+  } catch (err: any) {
+    console.error('[BOX3D] Pass failed:', err?.message || err);
+  } finally {
+    sweeping = false;
+  }
+}
+
+/** Half a minute after boot, then every minute. Never holds the process open. */
+export function startBox3dSweep(): void {
+  if (!isScreenScraperConfigured()) return;
+  setTimeout(() => { void runBox3dSweep(); }, SWEEP_FIRST_AFTER_MS).unref?.();
+  setInterval(() => { void runBox3dSweep(); }, SWEEP_EVERY_MS).unref?.();
 }
