@@ -72,6 +72,13 @@ test('view model', () => {
   assert.equal(box3dView(null, true).mode, 'flat');
 });
 
+test('a console without its own box is its picture, never a game case', () => {
+  const console_ = { item_kind: 'console', title: 'PlayStation 5', cover_image: 'ps5.jpg' };
+  assert.deepEqual(box3dView({ ...console_, box3d_source: 'generated' }, true), { mode: 'flat' });
+  assert.deepEqual(box3dView({ ...console_, box3d_source: '' }, true), { mode: 'flat' });
+  assert.deepEqual(box3dView({ ...console_, box3d_source: 'render', box3d_texture: 'box.png' }, true), { mode: 'render', url: 'box.png' });
+});
+
 test('match: exact normalised title, else same year ±1, else none', () => {
   const r = [{ id: 1, title: 'Sonic the Hedgehog 3', year: 2024 }, { id: 2, title: 'Sonic The Hedgehog 3', year: 1994 }];
   assert.equal(pickMatch(r, 'Sonic the Hedgehog 3', 1994), 2);

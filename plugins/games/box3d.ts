@@ -118,6 +118,8 @@ export function box3dView(item: any, enabled: boolean): Box3dView {
     if (geometry) return small ? { mode: 'texture', url: texture, small, geometry } : { mode: 'texture', url: texture, geometry };
   }
   if (source === 'render' && texture) return { mode: 'render', url: texture };
+  // A console is not shaped like a game case: without its own box, its picture is the truth.
+  if (item.item_kind === 'console') return { mode: 'flat' };
 
   const cover = usableCover(item);
   return cover ? { mode: 'generated', url: cover, title: String(item.title || '') } : { mode: 'flat' };
