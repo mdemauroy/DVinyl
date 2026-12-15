@@ -8,7 +8,8 @@ import {
 import { gamesImporters } from './importers';
 import { escapeRegExp, fetchJson } from '../../core/helpers';
 import { igdbRequest } from './igdbHelper';
-import { box3dView } from './box3d';
+import { box3dView, parseGeometry, withBox } from './box3d';
+import { boxFor } from './caseSizes';
 import { box3dCandidatesRoute, box3dChooseRoute } from './box3dRoutes';
 import { db } from '../../core/db';
 import { and, ci, eq, idOf, missing, ne, or, textOrUnset, Filter } from '../../core/db/query';
@@ -123,6 +124,9 @@ const itunesSoftware = imageSourceFrom({
   }
 });
 
+// The formats that come in the platform's usual case. The others' sizes are anyone's guess.
+const CASED_FORMATS = new Set(['physical', 'steelbook']);
+
 export const gamesPlugin: PluginDefinition = {
   id: 'games',
   kind: 'Game',
@@ -182,14 +186,19 @@ export const gamesPlugin: PluginDefinition = {
   // The 3D boxes (#272): a game ScreenScraper has the print of, or one built on its cover.
   customCover(item: any, pluginSettings: Record<string, any>) {
     const view = box3dView(item, pluginSettings?.box3d !== false);
-    return view.mode === 'flat' ? null : view;
+    return view.mode === 'flat' ? null : withBox(item, view);
   },
   // On the furniture: the real spine, cut out of the print, or one made from the cover.
   spineArt(item: any, pluginSettings: Record<string, any>) {
     const view = box3dView(item, pluginSettings?.box3d !== false);
-    if (view.mode === 'texture') {
+    // A big edition's print is the plain case's inside it: its spine would be stretched.
+    if (view.mode === 'texture' && CASED_FORMATS.has(String(item.format || 'physical'))) {
       const g = view.geometry;
-      return { url: view.small || view.url, mode: 'strip' as const, x: g.width - g.front - g.spine, w: g.spine, textureW: g.width, textureH: g.height };
+      const box = boxFor(item, g);
+      return {
+        url: view.small || view.url, mode: 'strip' as const, x: g.width - g.front - g.spine, w: g.spine, textureW: g.width, textureH: g.height,
+        paper: { top: box.paper.top / box.height, height: box.paper.height / box.height, around: box.color }
+      };
     }
     if (view.mode === 'flat') return null;
     const cover = String(item.cover_image || '').trim();
@@ -283,6 +292,16 @@ export const gamesPlugin: PluginDefinition = {
     limited: { thickness: 30, height: 180, shape: 'box' },
     steelbook: { thickness: 15, height: 170, shape: 'case' },
     digital: { thickness: 5, height: 170 }
+  },
+
+  // A game takes the room of its platform's own case. A console stands in its carton: as
+  // wide as one, and as tall as the shelf allows.
+  spineSizeFor(item: any) {
+    if (item.item_kind === 'console') return { thickness: 100, height: 200, shape: 'box' as const };
+    if (item.item_kind === 'accessory' || !CASED_FORMATS.has(String(item.format || 'physical'))) return null;
+    const print = item.box3d_source === 'texture' ? parseGeometry(item.box3d_geometry) : null;
+    const box = boxFor(item, print);
+    return { thickness: box.depth, height: box.height, shape: box.shape };
   },
 
   formFields: [

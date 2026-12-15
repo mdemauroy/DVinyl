@@ -17,6 +17,9 @@ export interface SpineArt {
   w?: number;
   textureW?: number;
   textureH?: number;
+  // For a strip: the printed part of the spine, as shares of its height, when the spine
+  // is not printed from end to end, and the colour of what is around it.
+  paper?: { top: number; height: number; around: string };
 }
 
 export interface PluginDefinition {
@@ -121,6 +124,11 @@ export interface PluginDefinition {
   // its few telling details (a jewel case hinge, the rounded top of a DVD case, the
   // bands of a bound book). Left out, the spine is drawn plain.
   spineSize?: Record<string, { thickness: number; height: number; shape?: SpineShape }>;
+
+  // The size of one item, when the plugin knows it better than its format says (a game's
+  // case is its platform's). Millimetres again, but drawn at true scale in both
+  // directions, where a format's thickness is compressed. Null leaves it to spineSize.
+  spineSizeFor?(item: any): { thickness: number; height: number; shape?: SpineShape } | null;
 
   creatorField: string;
 

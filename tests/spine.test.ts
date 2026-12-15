@@ -77,7 +77,9 @@ test('a spine carries the art its plugin gives it, and none otherwise', () => {
 
 test('a game\'s spine is cut from its print, or made from its cover', () => {
   const print = { title: 'Streets of Rage', format: 'physical', cover_image: 'c.jpg', box3d_source: 'texture', box3d_texture: 't.jpg', box3d_geometry: 'width=1061,height=680,front=484,spine=96' };
-  assert.deepEqual(gamesPlugin.spineArt!(print, {}), { url: 't.jpg', mode: 'strip', x: 481, w: 96, textureW: 1061, textureH: 680 });
+  const { paper, ...strip }: any = gamesPlugin.spineArt!(print, {});
+  assert.deepEqual(strip, { url: 't.jpg', mode: 'strip', x: 481, w: 96, textureW: 1061, textureH: 680 });
+  assert.ok(paper.height > 0.9 && paper.height < 1);
   assert.deepEqual(gamesPlugin.spineArt!({ ...print, box3d_source: '' }, {}), { url: 'c.jpg', mode: 'cover' });
   assert.deepEqual(gamesPlugin.spineArt!({ ...print, box3d_source: 'render' }, {}), { url: 'c.jpg', mode: 'cover' });
   assert.equal(gamesPlugin.spineArt!(print, { box3d: false }), null);

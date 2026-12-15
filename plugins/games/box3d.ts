@@ -1,4 +1,5 @@
 import { buildSortTitle } from '../../core/helpers';
+import { boxFor, GameBox } from './caseSizes';
 
 /**
  * A game drawn as a 3D box (#272). ScreenScraper keeps, for most boxed games, the whole
@@ -123,6 +124,12 @@ export function box3dView(item: any, enabled: boolean): Box3dView {
 
   const cover = usableCover(item);
   return cover ? { mode: 'generated', url: cover, title: String(item.title || '') } : { mode: 'flat' };
+}
+
+/** The view with the real box it is drawn as. A ready-made render already has its shape. */
+export function withBox(item: any, view: Box3dView): Box3dView & { box?: GameBox } {
+  if (view.mode === 'texture') return { ...view, box: boxFor(item, view.geometry) };
+  return view.mode === 'generated' ? { ...view, box: boxFor(item) } : view;
 }
 
 /**

@@ -116,6 +116,11 @@
         transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
 
+    <%# A spine of known size keeps its proportions where the others only get shorter. Too
+        thin for rounded corners meant for wider ones, and for a name at the usual size. %>
+    .shelf-piece .shelf-spine[data-exact] { --w: calc(var(--w0) * var(--spine-scale)); border-radius: 2px 2px 0 0; }
+    .shelf-spine[data-exact] .shelf-title { font-size: min(10.5px, calc(var(--w) * 0.8)); }
+
     .shelf-spine:hover {
         transform: translateY(-6px);
         box-shadow: 0 0 0 2px rgb(var(--highlight-rgb));
@@ -208,7 +213,17 @@
         background-repeat: no-repeat;
         pointer-events: none;
     }
-    .shelf-spine[data-art="strip"] .shelf-art {
+    <%# The strip lies where the paper is on the real spine, the plastic showing around. %>
+    .shelf-spine[data-art="strip"] .shelf-art { background: var(--art-around, none); }
+    .shelf-spine[data-art="strip"] .shelf-art::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        width: 100%;
+        top: var(--art-top, 0);
+        height: var(--art-h, 100%);
+        background-image: var(--art);
+        background-repeat: no-repeat;
         background-size: calc(var(--w) * var(--art-cols)) 100%;
         background-position: calc(var(--w) * var(--art-x) * -1) 0;
     }
@@ -404,10 +419,14 @@
                 artStyle = ` --art: url('${src}');`;
                 if (art.mode === 'strip' && art.w > 0) {
                     artStyle += ` --art-cols: ${(art.textureW / art.w).toFixed(4)}; --art-x: ${(art.x / art.w).toFixed(4)};`;
+                    if (art.paper) {
+                        artStyle += ` --art-top: ${(art.paper.top * 100).toFixed(2)}%; --art-h: ${(art.paper.height * 100).toFixed(2)}%; --art-around: ${art.paper.around};`;
+                    }
                 }
             }
         %>
         <a href="<%= spineHref(item) %>"
+            <% if (item.spine.exact) { %>data-exact<% } %>
             class="shelf-spine<%= item.shelfMatch === false ? ' is-dimmed' : '' %>"
             title="<%= item.title %><%= sub ? ' · ' + sub : '' %>"
             data-item-id="<%= item._id %>"
@@ -418,7 +437,7 @@
             data-sub="<%= sub %>"
             data-where="<%= where %>"
             <% if (locals.canEditCollection) { %>draggable="true"<% } %>
-            style="--w: <%= item.spine.width %>px; --h: <%= item.spine.height %>px;<%= artStyle %>">
+            style="<%= item.spine.exact ? '--w0' : '--w' %>: <%= item.spine.width %>px; --h: <%= item.spine.height %>px;<%= artStyle %>">
             <% if (art) { %><span class="shelf-art" aria-hidden="true"></span><% } %>
             <span class="shelf-label">
                 <span class="shelf-title"><%= item.title %></span>

@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { boxFor } from '../plugins/games/caseSizes';
+import { parseGeometry } from '../plugins/games/box3d';
+import gamesPlugin from '../plugins/games/index';
+import { measureSpines } from '../core/spine';
+
+const PS3_PRINT = 'width=1224,height=680,front=581,spine=65';
+const MD_PRINT = 'width=1061,height=680,front=484,spine=96';
+const size = (item: any, print = '') => {
+  const { width, height, depth } = boxFor({ item_kind: 'game', format: 'physical', ...item }, parseGeometry(print));
+  return [width, height, depth];
+};
+const shelfSpine = (item: any, reference = 200) => {
+  const items: any[] = [{ title: 'T', item_kind: 'game', format: 'physical', cover_image: 'c.jpg', ...item }];
+  measureSpines(items, () => gamesPlugin, reference, { pluginSettings: {} });
+  return items[0].spine;
+};
+
+test('a case has the size of its platform, in millimetres', () => {
+  assert.deepEqual(size({ platform: 'PlayStation 3' }), [135, 171.5, 14]);
+  assert.deepEqual(size({ platform: 'PlayStation 2' }), [135, 190, 14]);
+  assert.deepEqual(size({ platform: 'Nintendo Switch' }), [104, 170, 10]);
+  assert.deepEqual(size({ platform: 'Sega Mega Drive/Genesis' }), [128, 178, 26]);
+  assert.deepEqual(size({ platform: 'Nintendo GameCube' }), [135, 190, 14]);
+});
+
+test('a platform is recognised whichever source named it', () => {
+  for (const platform of ['Genesis', 'Megadrive', 'Sega Mega Drive / Genesis', 'sega mega drive']) {
+    assert.deepEqual(size({ platform }), [128, 178, 26], platform);
+  }
+  assert.deepEqual(size({ platform: 'Xbox Series X|S' }), size({ platform: 'Xbox One' }));
+});
+
+test('the paper sits inside the plastic at its own size', () => {
+  const ps3 = boxFor({ platform: 'PlayStation 3' }, parseGeometry(PS3_PRINT));
+  // A 149 mm sleeve in a 171.5 mm case: the band of bare plastic is above it.
+  assert.equal(ps3.paper.height, 149);
+  assert.ok(ps3.paper.top > ps3.height - ps3.paper.top - ps3.paper.height);
+  // Drawn undistorted: the paper's own proportions are the print's, within 2%.
+  assert.ok(Math.abs(ps3.paper.width / ps3.paper.height / (581 / 680) - 1) < 0.02);
+  const md = boxFor({ platform: 'Sega Mega Drive/Genesis' }, parseGeometry(MD_PRINT));
+  assert.ok(Math.abs(md.paper.width / md.paper.height / (484 / 680) - 1) < 0.02);
+});
+
+test('a print of another shape than the platform\'s case keeps its own proportions', () => {
+  const box = boxFor({ platform: 'PlayStation 3' }, parseGeometry('width=2200,height=680,front=1000,spine=200'));
+  assert.ok(Math.abs(box.width / box.height - 1000 / 680) < 0.01);
+  assert.ok(Math.abs(box.depth / box.height - 200 / 680) < 0.01);
+});
+
+test('a thicker case, for several discs, is as thick as its print says', () => {
+  const [width, height, depth] = size({ platform: 'PlayStation 3' }, 'width=1290,height=680,front=581,spine=128');
+  assert.deepEqual([width, height], [135, 171.5]);
+  assert.equal(Math.round(depth!), 28);
+});
+
+test('an unknown platform without a print is a plain case', () => {
+  assert.deepEqual(size({ platform: 'Some Console' }), [135, 190, 14]);
+  assert.deepEqual(size({}), [135, 190, 14]);
+});
+
+test('a game stands on the shelf at true scale: as thin as it is tall, for real', () => {
+  const ps3 = shelfSpine({ platform: 'PlayStation 3' });
+  assert.deepEqual([ps3.width, ps3.height], [13, 154]);
+  const md = shelfSpine({ platform: 'Sega Mega Drive/Genesis' });
+  assert.deepEqual([md.width, md.height], [23, 160]);
+  assert.equal(ps3.exact, true);
+});
+
+test('on a shelf scaled for records, a game still has a spine to point at', () => {
+  assert.equal(shelfSpine({ platform: 'Nintendo Switch' }, 315).width, 8);
+});
+
+test('editions with no known size keep the room their format takes', () => {
+  assert.equal(gamesPlugin.spineSizeFor!({ platform: 'PlayStation 3', format: 'collector' }), null);
+  assert.equal(gamesPlugin.spineSizeFor!({ platform: 'PlayStation 3', format: 'digital' }), null);
+});
+
+test('a console takes the room of its carton, not of a game', () => {
+  assert.ok(shelfSpine({ item_kind: 'console', platform: 'PlayStation 5' }).width > 60);
+});
+
+test('the strip cut from the print is laid where the paper is on the spine', () => {
+  const art: any = gamesPlugin.spineArt!({ title: 'T', platform: 'PlayStation 3', format: 'physical', box3d_source: 'texture', box3d_texture: 't.jpg', box3d_geometry: PS3_PRINT }, {});
+  assert.equal(art.mode, 'strip');
+  assert.ok(art.paper.top > 0.05 && art.paper.height < 0.9);
+  assert.match(art.paper.around, /^#/);
+});
+
+test('a collector\'s print, which is the plain case\'s, is not stretched over its big box', () => {
+  const art: any = gamesPlugin.spineArt!({ title: 'T', cover_image: 'c.jpg', platform: 'PlayStation 3', format: 'collector', box3d_source: 'texture', box3d_texture: 't.jpg', box3d_geometry: PS3_PRINT }, {});
+  assert.equal(art.mode, 'cover');
+});

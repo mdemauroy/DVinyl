@@ -3,8 +3,10 @@
  * 3D, cut from one print of the whole box laid flat: back | spine | front, left to right.
  *
  * Every length follows from the box's height, --H, which the frame around it decides
- * (container units): --rw, --rf and --rs are the print's width, the front's width and the
- * spine's width as shares of that height, written by the template.
+ * (container units): --rf and --rs are the front's width and the spine's thickness as
+ * shares of that height, from the real box's millimetres (plugins/games/caseSizes.ts).
+ * --plastic is the colour of the case, --pt and --ph where its paper starts and how tall
+ * it is.
  */
 
 .box3d-frame {
@@ -43,7 +45,7 @@
     left: 0;
     height: var(--H);
     backface-visibility: hidden;
-    background-color: #151515;
+    background-color: var(--plastic, #17181b);
     background-repeat: no-repeat;
 }
 
@@ -64,24 +66,25 @@
 }
 
 .box3d-spine { transform: rotateY(-90deg) translateZ(calc(var(--F) / 2)); }
-.box3d-side { transform: rotateY(90deg) translateZ(calc(var(--F) / 2)); background-color: #202020; }
+.box3d-side { transform: rotateY(90deg) translateZ(calc(var(--F) / 2)); }
 
 .box3d-top,
 .box3d-bottom {
     width: var(--F);
     height: var(--S);
     top: calc((var(--H) - var(--S)) / 2);
-    background-color: #1b1b1b;
 }
 
 .box3d-top { transform: rotateX(90deg) translateZ(calc(var(--H) / 2)); }
 .box3d-bottom { transform: rotateX(-90deg) translateZ(calc(var(--H) / 2)); }
 
-/* The print, as wide as it is at this height, slid so each face shows its own strip. */
-.box3d-print { background-size: calc(var(--H) * var(--rw)) var(--H); }
-.box3d-print.box3d-front { background-position: calc(var(--H) * (var(--rf) - var(--rw))) 0; }
-.box3d-print.box3d-spine { background-position: calc(var(--H) * (var(--rf) + var(--rs) - var(--rw))) 0; }
-.box3d-print.box3d-back { background-position: calc(var(--H) * (2 * var(--rf) + var(--rs) - var(--rw))) 0; }
+/* The printed paper in its plastic: where it is on the front comes with the markup. */
+.box3d-paper {
+    position: absolute;
+    top: var(--pt, 0);
+    height: var(--ph, 100%);
+    background-repeat: no-repeat;
+}
 
 /* A light from the front left: the spine a touch darker, the far side darker still. */
 .box3d-spine::after,
@@ -98,6 +101,17 @@
 .box3d-cover {
     background-size: cover;
     background-position: center;
+    overflow: hidden;
+}
+
+/* A cover on a box that is not upright: whole, over a blurred copy of itself. */
+.box3d-whole {
+    position: absolute;
+    inset: 0;
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
+    backdrop-filter: blur(8px) brightness(0.6);
 }
 
 .box3d-generated .box3d-back {
