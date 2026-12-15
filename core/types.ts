@@ -127,8 +127,9 @@ export interface PluginDefinition {
 
   // The size of one item, when the plugin knows it better than its format says (a game's
   // case is its platform's). Millimetres again, but drawn at true scale in both
-  // directions, where a format's thickness is compressed. Null leaves it to spineSize.
-  spineSizeFor?(item: any): { thickness: number; height: number; shape?: SpineShape } | null;
+  // directions, where a format's thickness is compressed. `round`: its edges are, and the
+  // spine is shaded so. Null leaves it to spineSize.
+  spineSizeFor?(item: any): { thickness: number; height: number; shape?: SpineShape; round?: boolean } | null;
 
   creatorField: string;
 

@@ -92,3 +92,36 @@ test('a collector\'s print, which is the plain case\'s, is not stretched over it
   const art: any = gamesPlugin.spineArt!({ title: 'T', cover_image: 'c.jpg', platform: 'PlayStation 3', format: 'collector', box3d_source: 'texture', box3d_texture: 't.jpg', box3d_geometry: PS3_PRINT }, {});
   assert.equal(art.mode, 'cover');
 });
+
+test('a moulded case has rounded edges, a CD case, a hinged case and a carton do not', () => {
+  for (const platform of ['PlayStation 2', 'PlayStation 3', 'PlayStation 4', 'PlayStation 5']) {
+    assert.ok(boxFor({ platform }).round > 0, platform);
+    assert.equal(shelfSpine({ platform }).round, true, platform);
+  }
+  for (const platform of ['PlayStation', 'Sega Mega Drive/Genesis', 'Nintendo 64']) {
+    assert.equal(boxFor({ platform }).round, 0, platform);
+    assert.equal(shelfSpine({ platform }).round, undefined, platform);
+  }
+});
+
+test('the rounded edges are drawn as facets, only where the edges are rounded', async () => {
+  const ejs = require('ejs');
+  const facets = async (platform: string, mode: string) => {
+    const cover = gamesPlugin.customCover!({ title: 'T', platform, box3d_source: 'texture', box3d_texture: 't.jpg', box3d_geometry: PS3_PRINT }, {});
+    const html = await ejs.renderFile('plugins/games/partials/box3d.ejs', { cover, mode, title: 'T', itemImageUrl: (v: string) => v, t: (k: string) => k });
+    assert.doesNotMatch(html, /NaN|undefined/);
+    return (html.match(/box3d-facet/g) || []).length;
+  };
+  assert.equal(await facets('PlayStation 3', 'interactive'), 16);
+  // A grid holds up to 200 boxes that never turn: only the edges that show.
+  assert.equal(await facets('PlayStation 3', 'still'), 4);
+  assert.equal(await facets('PlayStation', 'interactive'), 0);
+});
+
+test('a title and an address are text in the box, never markup', async () => {
+  const cover = gamesPlugin.customCover!({ title: 'x', platform: 'PlayStation 3', cover_image: `https://x.test/a.jpg?a=1&copy=2"><b>'` }, {});
+  const html = await require('ejs').renderFile('plugins/games/partials/box3d.ejs', { cover, mode: 'interactive', title: '<img src=x onerror=alert(1)> & co', itemImageUrl: (v: string) => v, t: (k: string) => k });
+  assert.doesNotMatch(html, /<img|<b>/);
+  assert.match(html, /&#60;img src=x/);
+  assert.match(html, /a=1&amp;copy=2/);
+});

@@ -8,6 +8,8 @@ export interface SpineSize {
   shape?: SpineShape;
   // Drawn at true scale in both directions (PluginDefinition.spineSizeFor).
   exact?: boolean;
+  // Rounded edges, for the shading.
+  round?: boolean;
 }
 
 // The narrowest an exact spine gets: enough to be pointed at on a shelf scaled for records.
@@ -111,6 +113,7 @@ export function measureSpines(
         ? Math.max(EXACT_MIN_PX, Math.round(SPINE_MAX_HEIGHT_PX * size.thickness / reference))
         : spineWidth(size.thickness),
       ...(size.exact ? { exact: true } : {}),
+      ...(size.round ? { round: true } : {}),
       shape: size.shape || 'plain',
       tone: spineTone(item.title),
       // Floored so a format declared very short still has room for its own name.

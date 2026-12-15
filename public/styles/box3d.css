@@ -25,6 +25,8 @@
     --H: min(78cqh, calc(78cqw / (0.8 * var(--rf) + 0.7 * var(--rs))));
     --F: calc(var(--H) * var(--rf));
     --S: calc(var(--H) * var(--rs));
+    /* Radius of the upright edges, 0 for a box with sharp ones. */
+    --R: calc(var(--H) * var(--rr, 0));
     position: relative;
     width: var(--F);
     height: var(--H);
@@ -47,32 +49,70 @@
     backface-visibility: hidden;
     background-color: var(--plastic, #17181b);
     background-repeat: no-repeat;
+    overflow: hidden;
 }
 
+/* Flat sides stop where the rounding starts; the sheet on them is the whole side. */
 .box3d-front {
-    width: var(--F);
+    left: var(--R);
+    width: calc(var(--F) - 2 * var(--R));
     transform: translateZ(calc(var(--S) / 2));
 }
 
 .box3d-back {
-    width: var(--F);
+    left: var(--R);
+    width: calc(var(--F) - 2 * var(--R));
     transform: rotateY(180deg) translateZ(calc(var(--S) / 2));
 }
 
 .box3d-spine,
 .box3d-side {
-    width: var(--S);
-    left: calc((var(--F) - var(--S)) / 2);
+    width: calc(var(--S) - 2 * var(--R));
+    left: calc((var(--F) - var(--S)) / 2 + var(--R));
 }
 
+/* The rounded corners of the opening side, seen from above or below. */
+.box3d-cap {
+    width: var(--S);
+    height: calc(var(--w) + 0.5px);
+    left: calc((var(--F) - var(--S)) / 2);
+    top: calc((var(--H) - var(--w) - 0.5px) / 2);
+}
+
+/* Half a pixel wider than it is, so no light shows between two facets. */
+.box3d-facet {
+    width: calc(var(--w) + 0.5px);
+    left: calc((var(--F) - var(--w) - 0.5px) / 2);
+}
+
+.box3d-facet::after,
+.box3d-cap::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--light);
+}
+
+.box3d-sheet {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    transform-origin: 0 0;
+}
+
+.box3d-front > .box3d-sheet,
+.box3d-back > .box3d-sheet { left: calc(var(--R) * -1); width: var(--F); }
+.box3d-spine > .box3d-sheet { left: calc(var(--R) * -1); width: var(--S); }
+
 .box3d-spine { transform: rotateY(-90deg) translateZ(calc(var(--F) / 2)); }
-.box3d-side { transform: rotateY(90deg) translateZ(calc(var(--F) / 2)); }
+.box3d-side { top: var(--R); height: calc(var(--H) - 2 * var(--R)); transform: rotateY(90deg) translateZ(calc(var(--F) / 2)); }
 
 .box3d-top,
 .box3d-bottom {
-    width: var(--F);
+    width: calc(var(--F) - var(--R));
     height: var(--S);
     top: calc((var(--H) - var(--S)) / 2);
+    border-radius: var(--R) 0 0 var(--R);
 }
 
 .box3d-top { transform: rotateX(90deg) translateZ(calc(var(--H) / 2)); }
@@ -114,7 +154,9 @@
     backdrop-filter: blur(8px) brightness(0.6);
 }
 
-.box3d-generated .box3d-back {
+.box3d-blank {
+    position: absolute;
+    inset: 0;
     background: linear-gradient(160deg, #2a2f38, #14171c);
 }
 

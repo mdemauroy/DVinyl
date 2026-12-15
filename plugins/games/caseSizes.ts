@@ -20,6 +20,8 @@ export interface GameBox {
   // What shows around the paper, and on the sides nothing is printed on.
   color: string;
   shape: 'case' | 'jewel' | 'box';
+  // Radius of the upright edges: a moulded case has none that is sharp.
+  round: number;
 }
 
 const BLACK = '#17181b';
@@ -28,36 +30,36 @@ const CARD = '#2b2b2e';
 
 // A DVD case: the sleeve is 183 mm tall and leaves the opening edge bare.
 const dvd = (color: string): GameBox => ({
-  width: 135, height: 190, depth: 14, color, shape: 'case',
+  width: 135, height: 190, depth: 14, color, shape: 'case', round: 4,
   paper: { width: 129.5, height: 183, top: 3.5, left: 0 }
 });
 
 // A Blu-ray case: shorter, and the sleeve starts under a band of bare plastic.
 const bluray = (color: string): GameBox => ({
-  width: 135, height: 171.5, depth: 14, color, shape: 'case',
+  width: 135, height: 171.5, depth: 14, color, shape: 'case', round: 4,
   paper: { width: 128, height: 149, top: 18, left: 0 }
 });
 
 // Sega's hinged case, and the Mega Drive's sleeve.
 const clamshell: GameBox = {
-  width: 128, height: 178, depth: 26, color: BLACK, shape: 'case',
+  width: 128, height: 178, depth: 26, color: BLACK, shape: 'case', round: 0,
   paper: { width: 123, height: 172, top: 3, left: 0 }
 };
 
 // Printed card: the picture is the box.
 const card = (width: number, height: number, depth: number): GameBox => ({
-  width, height, depth, color: CARD, shape: 'box',
+  width, height, depth, color: CARD, shape: 'box', round: 0,
   paper: { width, height, top: 0, left: 0 }
 });
 
 const plastic = (width: number, height: number, depth: number, color: string, paperWidth: number, paperHeight: number): GameBox => ({
-  width, height, depth, color, shape: 'case',
+  width, height, depth, color, shape: 'case', round: 3,
   paper: { width: paperWidth, height: paperHeight, top: (height - paperHeight) / 2, left: 0 }
 });
 
 // A CD case: the booklet sits right of the hinge.
 const jewel = (height: number, depth: number, color: string): GameBox => ({
-  width: 142, height, depth, color, shape: 'jewel',
+  width: 142, height, depth, color, shape: 'jewel', round: 0,
   paper: { width: 122, height: 120, top: (height - 120) / 2, left: 16 }
 });
 

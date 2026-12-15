@@ -118,7 +118,15 @@
 
     <%# A spine of known size keeps its proportions where the others only get shorter. Too
         thin for rounded corners meant for wider ones, and for a name at the usual size. %>
-    .shelf-piece .shelf-spine[data-exact] { --w: calc(var(--w0) * var(--spine-scale)); border-radius: 2px 2px 0 0; }
+    .shelf-piece .shelf-spine[data-exact] { --w: calc(var(--w0) * var(--spine-scale)); border-radius: 1px 1px 0 0; }
+    .shelf-spine[data-round]::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(90deg, rgb(0 0 0 / 0.38), rgb(0 0 0 / 0) 28%, rgb(255 255 255 / 0.22) 42%, rgb(0 0 0 / 0) 60%, rgb(0 0 0 / 0.38));
+    }
+    .shelf-pile .shelf-spine[data-round]::after { background: linear-gradient(180deg, rgb(0 0 0 / 0.38), rgb(0 0 0 / 0) 28%, rgb(255 255 255 / 0.22) 42%, rgb(0 0 0 / 0) 60%, rgb(0 0 0 / 0.38)); }
     .shelf-spine[data-exact] .shelf-title { font-size: min(10.5px, calc(var(--w) * 0.8)); }
 
     .shelf-spine:hover {
@@ -426,7 +434,7 @@
             }
         %>
         <a href="<%= spineHref(item) %>"
-            <% if (item.spine.exact) { %>data-exact<% } %>
+            <% if (item.spine.exact) { %>data-exact<% } %> <% if (item.spine.round) { %>data-round<% } %>
             class="shelf-spine<%= item.shelfMatch === false ? ' is-dimmed' : '' %>"
             title="<%= item.title %><%= sub ? ' · ' + sub : '' %>"
             data-item-id="<%= item._id %>"

@@ -301,7 +301,7 @@ export const gamesPlugin: PluginDefinition = {
     if (item.item_kind === 'accessory' || !CASED_FORMATS.has(String(item.format || 'physical'))) return null;
     const print = item.box3d_source === 'texture' ? parseGeometry(item.box3d_geometry) : null;
     const box = boxFor(item, print);
-    return { thickness: box.depth, height: box.height, shape: box.shape };
+    return { thickness: box.depth, height: box.height, shape: box.shape, ...(box.round > 0 ? { round: true } : {}) };
   },
 
   formFields: [
